@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from "vue";
 import { useQuasar } from "quasar";
-import { useScannerStore } from "@/stores/scannerStore";
-import { useKeycloak } from "@/composables/useKeycloak";
+import { useScannerStore, ScannerAccessError } from "@/stores/scannerStore";
 import MainAppLayout from "@/layouts/MainAppLayout.vue";
 import { useAppMeta } from "@/composables/useMeta";
 
@@ -10,7 +9,6 @@ useAppMeta({ title: "Scanner Management" });
 
 const $q = useQuasar();
 const scannerStore = useScannerStore();
-const { login, userProfile, init } = useKeycloak();
 
 const selectedJobType = ref<string>("all");
 const showJobDetails = ref(false);
@@ -18,6 +16,7 @@ const selectedJob = ref<string | null>(null);
 const autoRefresh = ref(false);
 const refreshInterval = ref<number | null>(null);
 const isInitializing = ref(true);
+const accessError = ref<string | null>(null);
 
 const jobTypeOptions = [
   { label: "All Jobs", value: "all" },
@@ -121,23 +120,16 @@ function toggleAutoRefresh() {
 
 onMounted(async () => {
   try {
-    // Initialize Keycloak first
-    const { init: initKeycloak, isAuthenticated: authStatus } = useKeycloak();
-    await initKeycloak();
-
-    // Update initialization status
-    isInitializing.value = false;
-
-    // Check if authenticated
-    if (!authStatus.value) {
-      await login();
-      return;
-    }
-
-    // Load data
+    // The gateway does the login. This call starts it when there is no session.
+    await scannerStore.fetchUser();
     await refreshData();
   } catch (error) {
-    console.error("Initialization error:", error);
+    if (error instanceof ScannerAccessError) {
+      accessError.value = error.message;
+    } else {
+      console.error("Initialization error:", error);
+    }
+  } finally {
     isInitializing.value = false;
   }
 });
@@ -146,13 +138,20 @@ onMounted(async () => {
 <template>
   <MainAppLayout>
     <template #content>
-      <!-- Loading state during Keycloak initialization -->
+      <!-- Loading state during the login check -->
       <div
         v-if="isInitializing"
         class="full-width full-height flex flex-center"
       >
         <q-spinner-dots size="50px" color="primary" />
-        <div class="q-mt-md text-grey-6">Initializing authentication...</div>
+        <div class="q-mt-md text-grey-6">Checking your login...</div>
+      </div>
+
+      <!-- The gateway refused the user -->
+      <div v-else-if="accessError" class="q-pa-md">
+        <q-banner class="bg-negative text-white" rounded>
+          {{ accessError }}
+        </q-banner>
       </div>
 
       <!-- Main content after initialization -->
@@ -167,12 +166,12 @@ onMounted(async () => {
           </div>
           <div class="col-auto">
             <q-chip
-              v-if="userProfile"
+              v-if="scannerStore.username"
               icon="person"
               color="primary"
               text-color="white"
             >
-              {{ userProfile.username }}
+              {{ scannerStore.username }}
             </q-chip>
           </div>
         </div>

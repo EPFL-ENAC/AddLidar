@@ -6,7 +6,6 @@
 
 import { defineStore } from "pinia";
 import { ref, computed } from "vue";
-import { useKeycloak } from "@/composables/useKeycloak";
 
 export interface ScannerJob {
   name: string;
@@ -37,9 +36,46 @@ export interface JobLogs {
 
 const API_BASE = "/api/scanner";
 
-export const useScannerStore = defineStore("scanner", () => {
-  const { authHeader, updateToken } = useKeycloak();
+/** The gateway refused the request. The message is ready for the user. */
+export class ScannerAccessError extends Error {}
 
+const RELOAD_FLAG = "scanner-login-reload";
+
+/**
+ * Call the scanner API.
+ *
+ * The gateway does the login (SecurityPolicy in enack8s-app-config) and keeps
+ * the session in a cookie, so this code handles no token. With the
+ * X-Requested-With header, the gateway answers 401 when there is no session,
+ * and does not redirect to a login page that fetch() cannot show. A full
+ * reload of the page then starts the login.
+ */
+async function scannerFetch(path: string, init: RequestInit = {}) {
+  const response = await fetch(`${API_BASE}${path}`, {
+    ...init,
+    headers: { ...init.headers, "X-Requested-With": "XMLHttpRequest" },
+  });
+
+  if (response.status === 401) {
+    // Reload one time only. A second 401 means that the login did not work.
+    if (!sessionStorage.getItem(RELOAD_FLAG)) {
+      sessionStorage.setItem(RELOAD_FLAG, "1");
+      window.location.reload();
+      await new Promise(() => {}); // the page is going away
+    }
+    throw new ScannerAccessError("The login failed. Reload the page.");
+  }
+  if (response.status === 403) {
+    throw new ScannerAccessError(
+      "Your account is not allowed to use the scanner.",
+    );
+  }
+  sessionStorage.removeItem(RELOAD_FLAG);
+  return response;
+}
+
+export const useScannerStore = defineStore("scanner", () => {
+  const username = ref<string | null>(null);
   const status = ref<ScannerStatus | null>(null);
   const jobs = ref<ScannerJob[]>([]);
   const selectedJob = ref<JobDetails | null>(null);
@@ -51,6 +87,18 @@ export const useScannerStore = defineStore("scanner", () => {
   const hasJobs = computed(() => jobs.value.length > 0);
 
   /**
+   * Fetch the name of the logged-in user. It also starts the login when
+   * there is no session, so call it first.
+   */
+  async function fetchUser() {
+    const response = await scannerFetch("/me");
+    if (!response.ok) {
+      throw new Error(`Failed to fetch user: ${response.statusText}`);
+    }
+    username.value = (await response.json()).username;
+  }
+
+  /**
    * Trigger a new scanner job
    */
   async function triggerScanner() {
@@ -58,19 +106,7 @@ export const useScannerStore = defineStore("scanner", () => {
     error.value = null;
 
     try {
-      await updateToken();
-
-      const headers: HeadersInit = {
-        "Content-Type": "application/json",
-      };
-      if (authHeader.value) {
-        Object.assign(headers, authHeader.value);
-      }
-
-      const response = await fetch(`${API_BASE}/trigger`, {
-        method: "POST",
-        headers,
-      });
+      const response = await scannerFetch("/trigger", { method: "POST" });
 
       if (!response.ok) {
         throw new Error(`Failed to trigger scanner: ${response.statusText}`);
@@ -98,16 +134,7 @@ export const useScannerStore = defineStore("scanner", () => {
     error.value = null;
 
     try {
-      await updateToken();
-
-      const headers: HeadersInit = {};
-      if (authHeader.value) {
-        Object.assign(headers, authHeader.value);
-      }
-
-      const response = await fetch(`${API_BASE}/status`, {
-        headers,
-      });
+      const response = await scannerFetch("/status");
 
       if (!response.ok) {
         throw new Error(`Failed to fetch status: ${response.statusText}`);
@@ -130,20 +157,11 @@ export const useScannerStore = defineStore("scanner", () => {
     error.value = null;
 
     try {
-      await updateToken();
-
       const params = new URLSearchParams();
       if (jobType) params.append("job_type", jobType);
       params.append("limit", limit.toString());
 
-      const headers: HeadersInit = {};
-      if (authHeader.value) {
-        Object.assign(headers, authHeader.value);
-      }
-
-      const response = await fetch(`${API_BASE}/jobs?${params}`, {
-        headers,
-      });
+      const response = await scannerFetch(`/jobs?${params}`);
 
       if (!response.ok) {
         throw new Error(`Failed to fetch jobs: ${response.statusText}`);
@@ -167,16 +185,7 @@ export const useScannerStore = defineStore("scanner", () => {
     error.value = null;
 
     try {
-      await updateToken();
-
-      const headers: HeadersInit = {};
-      if (authHeader.value) {
-        Object.assign(headers, authHeader.value);
-      }
-
-      const response = await fetch(`${API_BASE}/jobs/${jobName}`, {
-        headers,
-      });
+      const response = await scannerFetch(`/jobs/${jobName}`);
 
       if (!response.ok) {
         throw new Error(`Failed to fetch job details: ${response.statusText}`);
@@ -200,18 +209,8 @@ export const useScannerStore = defineStore("scanner", () => {
     error.value = null;
 
     try {
-      await updateToken();
-
-      const headers: HeadersInit = {};
-      if (authHeader.value) {
-        Object.assign(headers, authHeader.value);
-      }
-
-      const response = await fetch(
-        `${API_BASE}/jobs/${jobName}/logs?tail_lines=${tailLines}`,
-        {
-          headers,
-        },
+      const response = await scannerFetch(
+        `/jobs/${jobName}/logs?tail_lines=${tailLines}`,
       );
 
       if (!response.ok) {
@@ -245,6 +244,7 @@ export const useScannerStore = defineStore("scanner", () => {
 
   return {
     // State
+    username,
     status,
     jobs,
     selectedJob,
@@ -257,6 +257,7 @@ export const useScannerStore = defineStore("scanner", () => {
     hasJobs,
 
     // Actions
+    fetchUser,
     triggerScanner,
     fetchStatus,
     fetchJobs,
