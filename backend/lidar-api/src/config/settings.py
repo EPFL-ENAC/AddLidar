@@ -24,12 +24,6 @@ class Settings(BaseSettings):
     JOB_TIMEOUT: int = 300  # Timeout in seconds for job completion
     DEFAULT_OUTPUT_ROOT: str = "/output"  # Default root path based on environment
 
-    # Keycloak configuration
-    KEYCLOAK_REALM: str = "master"
-    KEYCLOAK_URL: str = "https://enac-it-sso2.epfl.ch"
-    KEYCLOAK_API_ID: str = "addlidar-api"
-    KEYCLOAK_API_SECRET: str = "not-used-for-jwt-validation"  # Not used for token validation, only for admin operations
-
     @property
     def effective_namespace(self) -> str:
         """Get the effective namespace to use, with runtime detection if not configured."""

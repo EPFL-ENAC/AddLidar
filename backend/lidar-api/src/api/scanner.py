@@ -1,21 +1,36 @@
-from fastapi import APIRouter, BackgroundTasks, Depends
+from fastapi import APIRouter, BackgroundTasks, Depends, Header
 from fastapi.responses import JSONResponse
 import logging
 from typing import Optional
 from datetime import datetime
 from kubernetes import client
-from enacit4r_auth.services.auth import User
 
 from src.config.settings import settings
 from src.services import scanner_utils
-from src.services.auth import kc_service
 
 router = APIRouter(prefix="/scanner", tags=["scanner"])
 logger = logging.getLogger("uvicorn")
 
 
+def gateway_user(x_auth_user: Optional[str] = Header(default=None)) -> str:
+    """
+    Name of the user, as the gateway forwards it.
+
+    The gateway does the login and the group check before a request arrives
+    (SecurityPolicy in enack8s-app-config). This API does no check of its own.
+    Use the name for logs and display only.
+    """
+    return x_auth_user or "unknown"
+
+
+@router.get("/me")
+async def get_current_user(user: str = Depends(gateway_user)):
+    """Return the name of the logged-in user."""
+    return {"username": user}
+
+
 @router.post("/trigger")
-async def trigger_scanner(background_tasks: BackgroundTasks, user: User = Depends(kc_service.get_user_info())):
+async def trigger_scanner(background_tasks: BackgroundTasks, user: str = Depends(gateway_user)):
     """
     Trigger the scanner job to process new LiDAR data.
 
@@ -29,7 +44,7 @@ async def trigger_scanner(background_tasks: BackgroundTasks, user: User = Depend
     Returns:
         dict: Job name and status information
     """
-    logger.info(f"Scanner trigger requested by user: {user.username} (id: {user.id})")
+    logger.info(f"Scanner trigger requested by user: {user}")
 
     try:
         namespace = settings.effective_namespace
@@ -77,7 +92,7 @@ async def trigger_scanner(background_tasks: BackgroundTasks, user: User = Depend
 
 
 @router.get("/status")
-async def get_scanner_status(user: User = Depends(kc_service.get_user_info())):
+async def get_scanner_status(user: str = Depends(gateway_user)):
     """
     Check if a scanner job is currently running.
 
@@ -109,7 +124,7 @@ async def get_scanner_status(user: User = Depends(kc_service.get_user_info())):
 
 
 @router.get("/jobs")
-async def list_scanner_jobs(job_type: Optional[str] = None, limit: int = 50, user: User = Depends(kc_service.get_user_info())):
+async def list_scanner_jobs(job_type: Optional[str] = None, limit: int = 50, user: str = Depends(gateway_user)):
     """
     List scanner-related jobs (scanner, compression, potree-converter).
 
@@ -142,7 +157,7 @@ async def list_scanner_jobs(job_type: Optional[str] = None, limit: int = 50, use
 
 
 @router.get("/jobs/{job_name}")
-async def get_scanner_job_status(job_name: str, user: User = Depends(kc_service.get_user_info())):
+async def get_scanner_job_status(job_name: str, user: str = Depends(gateway_user)):
     """
     Get detailed status of a specific scanner-related job.
 
@@ -170,7 +185,7 @@ async def get_scanner_job_status(job_name: str, user: User = Depends(kc_service.
 
 
 @router.get("/jobs/{job_name}/logs")
-async def get_scanner_job_logs(job_name: str, tail_lines: int = 100, user: User = Depends(kc_service.get_user_info())):
+async def get_scanner_job_logs(job_name: str, tail_lines: int = 100, user: str = Depends(gateway_user)):
     """
     Get logs from a specific scanner-related job.
 
