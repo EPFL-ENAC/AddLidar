@@ -100,7 +100,7 @@ public_app.include_router(public_router)
 internal_app.include_router(sqlite_internal_router, tags=["sqlite"])
 public_app.include_router(sqlite_public_router, tags=["sqlite"])
 internal_app.include_router(pod_logs_router, tags=["pod-logs"])  # Add pod logs to internal API
-public_app.include_router(scanner_router)  # Add scanner endpoints to public API with Keycloak auth
+public_app.include_router(scanner_router)  # Scanner endpoints. The gateway does the login.
 
 
 # Single startup function to run both servers
