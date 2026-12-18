@@ -55,11 +55,9 @@ def get_directory_stats(path: str) -> Tuple[str, int, int]:
     fp = fingerprint_directory(path)
     try:
         size = int(subprocess.check_output(["du", "-sk", path]).split()[0])
-        count = int(
-            subprocess.check_output(
-                ["bash", "-c", f"find '{path}' -type f | wc -l"]
-            ).strip()
-        )
+        # argv form (no shell): directory names come from the mounted storage
+        # and must never be re-parsed by a shell
+        count = len(subprocess.check_output(["find", path, "-type", "f"]).splitlines())
         return fp, size, count
     except subprocess.SubprocessError as e:
         logger.error(f"Failed to get stats for directory {path}: {e}")
