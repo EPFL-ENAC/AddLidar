@@ -29,6 +29,12 @@ class Settings(BaseSettings):
     # local development or until the frontend sends Bearer tokens on these calls.
     PUBLIC_ENDPOINTS_REQUIRE_AUTH: bool = True
 
+    # SECURITY: rate limiting for the public mission-password validation
+    # endpoint (bcrypt comparisons must not be brute-forceable at network
+    # speed). Max attempts per client IP inside the sliding window.
+    MISSION_VALIDATE_RATE_LIMIT_MAX: int = 5
+    MISSION_VALIDATE_RATE_LIMIT_WINDOW: int = 60  # seconds
+
     # Keycloak configuration
     KEYCLOAK_REALM: str = "master"
     KEYCLOAK_URL: str = "https://enac-it-sso2.epfl.ch"
