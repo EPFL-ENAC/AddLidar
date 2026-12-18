@@ -3,7 +3,7 @@
 import sqlite3
 import bcrypt
 import logging
-from typing import Optional
+from typing import Dict, List, Optional
 from fastapi import HTTPException, Header
 
 from src.config.settings import settings
@@ -69,6 +69,26 @@ def validate_mission_password(mission_key: str, password: str) -> bool:
     except Exception as e:
         logger.error(f"Error validating password for mission {mission_key}: {e}")
         return False
+
+
+def filter_protected_missions(rows: List, password: Optional[str] = None) -> List[Dict]:
+    """Filter out protected missions unless a valid password is provided.
+
+    Shared by the public listing endpoints: rows for password-protected
+    missions must never leak their metadata (paths, dates, error details)
+    to callers that have not authenticated for that mission.
+    """
+    data = []
+    for row in rows:
+        row_dict = dict(row)
+        mission_key = row_dict.get("mission_key")
+
+        if mission_key and is_mission_protected(mission_key):
+            if password and validate_mission_password(mission_key, password):
+                data.append(row_dict)
+        else:
+            data.append(row_dict)
+    return data
 
 
 def check_mission_access(mission_key: str, password: Optional[str] = None) -> None:

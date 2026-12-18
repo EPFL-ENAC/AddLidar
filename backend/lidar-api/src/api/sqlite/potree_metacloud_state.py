@@ -5,7 +5,11 @@ import time
 import sqlite3
 
 from .base import get_db_connection, QueryResult, logger
-from src.api.mission_protection_utils import is_mission_protected, validate_mission_password
+from src.api.mission_protection_utils import (
+    filter_protected_missions,
+    is_mission_protected,
+    validate_mission_password,
+)
 
 
 # Pydantic models specific to potree metacloud
@@ -53,28 +57,17 @@ public_router = APIRouter()
 internal_router = APIRouter()
 
 
-def filter_protected_missions(rows: List, password: Optional[str] = None) -> List[Dict]:
-    """Filter out protected missions unless valid password is provided."""
-    data = []
-    for row in rows:
-        row_dict = dict(row)
-        mission_key = row_dict.get("mission_key")
-
-        if mission_key and is_mission_protected(mission_key):
-            if password and validate_mission_password(mission_key, password):
-                data.append(row_dict)
-        else:
-            data.append(row_dict)
-    return data
-
-
 @public_router.get("/potree_metacloud_state", response_model=QueryResult)
 async def get_potree_metacloud_state_public(
     limit: int = Query(100, ge=1, le=1000),
     offset: int = Query(0, ge=0),
+    x_mission_password: Optional[str] = Header(None, description="Password for protected missions"),
 ):
-    """Get potree metacloud state (Public API - shows all missions, protection applies to details only)"""
-    return await get_potree_metacloud_state_internal(limit, offset)
+    """Get potree metacloud state (Public API - protected missions are hidden unless a valid password is given)"""
+    result = await get_potree_metacloud_state_internal(limit, offset)
+    result.data = filter_protected_missions(result.data, x_mission_password)
+    result.count = len(result.data)
+    return result
 
 
 @internal_router.get("/potree_metacloud_state", response_model=QueryResult)
