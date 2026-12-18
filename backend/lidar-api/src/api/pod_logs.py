@@ -19,6 +19,19 @@ router = APIRouter(prefix="/pod-logs", tags=["pod-logs"])
 LOG_STORAGE_PATH = os.getenv("POD_LOG_STORAGE_PATH", "/data/pod-logs")
 
 
+def _ensure_within_log_storage(log_path: Path) -> None:
+    """Raise 403 unless log_path resolves inside LOG_STORAGE_PATH.
+
+    Parents-containment instead of str.startswith(): a bare prefix check also
+    accepts sibling directories (e.g. /data/pod-logs-evil/secret.txt passes a
+    '/data/pod-logs' prefix check).
+    """
+    base = Path(LOG_STORAGE_PATH).resolve()
+    resolved = log_path.resolve()
+    if resolved != base and base not in resolved.parents:
+        raise HTTPException(status_code=403, detail="Access denied")
+
+
 class LogFileInfo(BaseModel):
     """Information about a captured log file."""
 
@@ -99,8 +112,7 @@ async def get_pod_log(filename: str):
             raise HTTPException(status_code=404, detail="Log file not found")
 
         # Security check: ensure the file is within LOG_STORAGE_PATH
-        if not str(log_path.resolve()).startswith(str(Path(LOG_STORAGE_PATH).resolve())):
-            raise HTTPException(status_code=403, detail="Access denied")
+        _ensure_within_log_storage(log_path)
 
         return FileResponse(
             path=log_path,
@@ -133,8 +145,7 @@ async def delete_pod_log(filename: str):
             raise HTTPException(status_code=404, detail="Log file not found")
 
         # Security check: ensure the file is within LOG_STORAGE_PATH
-        if not str(log_path.resolve()).startswith(str(Path(LOG_STORAGE_PATH).resolve())):
-            raise HTTPException(status_code=403, detail="Access denied")
+        _ensure_within_log_storage(log_path)
 
         log_path.unlink()
         logger.info(f"Deleted pod log file: {filename}")

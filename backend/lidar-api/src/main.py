@@ -9,6 +9,7 @@ from pathlib import Path
 import logging
 
 from src.api.routes import router as public_router
+from src.api.routes import internal_router as jobs_internal_router
 from src.api.scanner import router as scanner_router
 from src.api.sqlite.index import public_router as sqlite_public_router
 from src.api.sqlite.index import internal_router as sqlite_internal_router
@@ -97,6 +98,7 @@ async def public_health():
 
 # Register routers
 public_app.include_router(public_router)
+internal_app.include_router(jobs_internal_router)
 internal_app.include_router(sqlite_internal_router, tags=["sqlite"])
 public_app.include_router(sqlite_public_router, tags=["sqlite"])
 internal_app.include_router(pod_logs_router, tags=["pod-logs"])  # Add pod logs to internal API

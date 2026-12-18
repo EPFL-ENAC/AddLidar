@@ -90,7 +90,8 @@ async def get_processing_status():
     return QueryResult(data=data, count=count)
 
 
-@public_router.get("/settings", response_model=Dict[str, Any])
+# SECURITY: the full settings model contains infrastructure details. Internal
+# app only, never public.
 @internal_router.get("/settings", response_model=Dict[str, Any])
 async def get_settings():
     """Get current settings"""

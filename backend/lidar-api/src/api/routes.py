@@ -28,6 +28,8 @@ from src.config.settings import settings
 from src.services.parse_docker_error import parse_cli_error
 
 router = APIRouter()
+# Routes of the internal app only (cluster access, not on the public gateway)
+internal_router = APIRouter()
 logger = logging.getLogger("uvicorn")
 
 # Map format to appropriate file extension and content type
@@ -99,7 +101,9 @@ async def health_check() -> dict:
 # In-memory storage for job statuses (Use a DB for production)
 
 
-@router.delete("/stop-job/{job_name}")
+# SECURITY: destructive. It deletes a Kubernetes job and its output, and the
+# frontend does not call it, so it is on the internal app only.
+@internal_router.delete("/stop-job/{job_name}")
 async def stop_job(job_name: str):
     """Stop a Kubernetes job by deleting it.
     Also stops the job status watcher for the job.
