@@ -45,7 +45,10 @@ def get_db_connection():
         raise HTTPException(status_code=500, detail=f"Database connection failed: {str(e)}")
 
 
-@public_router.get("/tables", response_model=List[TableInfo])
+# SECURITY: raw database introspection/query endpoints are internal-only.
+# They take caller-controlled SQL fragments and expose the whole database
+# (including mission_protection password hashes) — never expose them on the
+# public app.
 @internal_router.get("/tables", response_model=List[TableInfo])
 async def get_tables():
     """Get list of all tables in the SQLite database"""
@@ -61,7 +64,6 @@ async def get_tables():
     return [TableInfo(name=table["name"]) for table in tables]
 
 
-@public_router.get("/schema/{table_name}", response_model=List[ColumnInfo])
 @internal_router.get("/schema/{table_name}", response_model=List[ColumnInfo])
 async def get_table_schema(table_name: str):
     """Get schema information for a specific table"""
@@ -86,7 +88,6 @@ async def get_table_schema(table_name: str):
     return [ColumnInfo(name=col["name"], type=col["type"]) for col in columns]
 
 
-@public_router.get("/query/{table_name}", response_model=QueryResult)
 @internal_router.get("/query/{table_name}", response_model=QueryResult)
 async def query_table(
     table_name: str,

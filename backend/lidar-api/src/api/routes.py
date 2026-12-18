@@ -109,7 +109,9 @@ async def health_check() -> dict:
 # In-memory storage for job statuses (Use a DB for production)
 
 
-@router.delete("/stop-job/{job_name}")
+# SECURITY: destructive — deletes a Kubernetes job and its output. Never
+# callable without authentication (same switch as the other public endpoints).
+@router.delete("/stop-job/{job_name}", dependencies=_public_auth_deps)
 async def stop_job(job_name: str):
     """Stop a Kubernetes job by deleting it.
     Also stops the job status watcher for the job.
