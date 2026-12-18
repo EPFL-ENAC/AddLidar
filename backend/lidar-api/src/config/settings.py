@@ -24,6 +24,12 @@ class Settings(BaseSettings):
     JOB_TIMEOUT: int = 300  # Timeout in seconds for job completion
     DEFAULT_OUTPUT_ROOT: str = "/output"  # Default root path based on environment
 
+    # SECURITY: rate limiting for the public mission-password validation
+    # endpoint (bcrypt comparisons must not be brute-forceable at network
+    # speed). Max attempts per client IP inside the sliding window.
+    MISSION_VALIDATE_RATE_LIMIT_MAX: int = 5
+    MISSION_VALIDATE_RATE_LIMIT_WINDOW: int = 60  # seconds
+
     @property
     def effective_namespace(self) -> str:
         """Get the effective namespace to use, with runtime detection if not configured."""
