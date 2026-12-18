@@ -24,6 +24,11 @@ class Settings(BaseSettings):
     JOB_TIMEOUT: int = 300  # Timeout in seconds for job completion
     DEFAULT_OUTPUT_ROOT: str = "/output"  # Default root path based on environment
 
+    # SECURITY: require Keycloak authentication on the public app's job
+    # endpoints (/start-job/, /download/{job_name}). Set to false only for
+    # local development or until the frontend sends Bearer tokens on these calls.
+    PUBLIC_ENDPOINTS_REQUIRE_AUTH: bool = True
+
     # Keycloak configuration
     KEYCLOAK_REALM: str = "master"
     KEYCLOAK_URL: str = "https://enac-it-sso2.epfl.ch"

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, BackgroundTasks, WebSocket, WebSocketDisconnect, Header
+from fastapi import APIRouter, BackgroundTasks, Depends, WebSocket, WebSocketDisconnect, Header
 from fastapi.responses import JSONResponse, Response, FileResponse
 from pydantic import ValidationError
 import logging
@@ -8,6 +8,7 @@ from fastapi.encoders import jsonable_encoder
 import time
 import asyncio
 import uuid
+from enacit4r_auth.services.auth import User
 from src.services.k8s_addlidarmanager import (
     register_websocket,
     start_watching_job,
@@ -22,6 +23,7 @@ from src.api.mission_protection_utils import (
     check_mission_access,
     extract_mission_from_path,
 )
+from src.services.auth import kc_service
 
 # Replace Docker service import with Kubernetes service
 from src.config.settings import settings
@@ -29,6 +31,14 @@ from src.services.parse_docker_error import parse_cli_error
 
 router = APIRouter()
 logger = logging.getLogger("uvicorn")
+
+# SECURITY: the job submission/download endpoints sit on the internet-facing
+# public app. Require Keycloak auth unless explicitly disabled
+# (PUBLIC_ENDPOINTS_REQUIRE_AUTH=false in the environment). The scanner
+# endpoints already use the same scheme.
+_public_auth_deps = (
+    [Depends(kc_service.get_user_info())] if settings.PUBLIC_ENDPOINTS_REQUIRE_AUTH else []
+)
 
 # Map format to appropriate file extension and content type
 format_to_extension = {
@@ -159,7 +169,7 @@ async def stop_job(job_name: str):
         )
 
 
-@router.post("/start-job/")
+@router.post("/start-job/", dependencies=_public_auth_deps)
 async def start_job(
     payload: PointCloudRequest,
     x_mission_password: Optional[str] = Header(None, description="Password for protected missions"),
@@ -252,7 +262,7 @@ async def get_job_status(job_name: str):
     )
 
 
-@router.get("/download/{job_name}")
+@router.get("/download/{job_name}", dependencies=_public_auth_deps)
 async def get_job_file(background_tasks: BackgroundTasks, job_name: str) -> FileResponse:
     """Download the output file from a job."""
     try:
