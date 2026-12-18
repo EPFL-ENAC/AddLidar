@@ -1,1 +1,4 @@
 node_modules
+
+# local database snapshots (contain production records - never commit)
+backend/lidar-api/snapshots/
