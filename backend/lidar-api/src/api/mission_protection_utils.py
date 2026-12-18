@@ -26,7 +26,12 @@ def get_db_connection():
 
 
 def is_mission_protected(mission_key: str) -> bool:
-    """Check if a mission is password protected"""
+    """Check if a mission is password protected.
+
+    Fail-closed: if the protection store cannot be reached we must assume the
+    mission IS protected — returning False on error would silently drop the
+    password check for every mission during a database outage.
+    """
     try:
         conn = get_db_connection()
         cursor = conn.cursor()
@@ -38,8 +43,10 @@ def is_mission_protected(mission_key: str) -> bool:
         conn.close()
         return result is not None
     except Exception as e:
-        logger.error(f"Error checking mission protection for {mission_key}: {e}")
-        return False
+        logger.error(
+            f"Error checking mission protection for {mission_key} — failing closed: {e}"
+        )
+        return True
 
 
 def validate_mission_password(mission_key: str, password: str) -> bool:
@@ -96,7 +103,9 @@ def extract_mission_from_path(file_path: str) -> Optional[str]:
     Assumes path format: /data/MISSION_KEY/... or /LiDAR/MISSION_KEY/...
     """
     try:
-        parts = file_path.strip("/").split("/")
+        # Skip traversal/normalization segments so ".." can never be taken
+        # as a mission key (which would bypass the protection check).
+        parts = [p for p in file_path.strip("/").split("/") if p not in ("..", ".", "")]
         if len(parts) >= 2:
             # If path starts with 'data' or 'LiDAR', the mission is the next part
             if parts[0] in ["data", "LiDAR"]:
