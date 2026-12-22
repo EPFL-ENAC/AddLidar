@@ -1,7 +1,7 @@
 # https://github.com/EPFL-ENAC/epfl-enac-build-push-deploy-action/blob/main/docs/registry-scan.md
 name: registry-scan
 
-'on':
+"on":
   schedule:
     - cron: "0 3 * * 0" # every Sunday at 03:00 UTC
   workflow_dispatch:
