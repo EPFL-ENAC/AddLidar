@@ -1,0 +1,8 @@
+**/.venv
+**/.env
+**/__pycache__
+**/.pytest_cache
+lidar-api/data
+lidar-api/output
+lidar-api/snapshots
+lidar-api/tests
