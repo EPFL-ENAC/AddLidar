@@ -4,7 +4,7 @@
     "@commitlint/config-conventional": "^17.1.0",
     "@evilmartians/lefthook": "^1.5.0",
     "prettier": "^3.5.3",
-    "prettier-plugin-jinja-template": "^2.1.0"
+    "prettier-plugin-jinja-template": "^2.2.0"
   },
   "version": "1.0.0"
 }
