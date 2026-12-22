@@ -1,0 +1,11 @@
+[project]
+name = "addlidar-scanner"
+version = "0.1.0"
+description = "Scans the LiDAR folders and starts the compression and Potree jobs"
+requires-python = ">=3.14"
+dependencies = [
+    "jinja2>=3.1.6",
+    "kubernetes>=37.0.3",
+    "pyyaml>=6.0.3",
+    "requests>=2.34.2",
+]
