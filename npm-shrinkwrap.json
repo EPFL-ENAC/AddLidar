@@ -9,7 +9,7 @@
       "devDependencies": {
         "@commitlint/cli": "^17.1.2",
         "@commitlint/config-conventional": "^17.1.0",
-        "@evilmartians/lefthook": "^1.5.0",
+        "@evilmartians/lefthook": "^1.13.6",
         "prettier": "^3.5.3",
         "prettier-plugin-jinja-template": "^2.1.0"
       }
@@ -364,9 +364,9 @@
       }
     },
     "node_modules/@evilmartians/lefthook": {
-      "version": "1.11.13",
-      "resolved": "https://registry.npmjs.org/@evilmartians/lefthook/-/lefthook-1.11.13.tgz",
-      "integrity": "sha512-CcR9u7lb3uCKD+295S2GfhROI6q9npTsJ/E07XupZZFO8sdYHm3Uo3x8t+lzKmI/7rCFA2t0MWRggjNrxpjXFg==",
+      "version": "1.13.6",
+      "resolved": "https://registry.npmjs.org/@evilmartians/lefthook/-/lefthook-1.13.6.tgz",
+      "integrity": "sha512-79vplrUBWL4Fkt59YkEBdSpqBVhNrY8t5+jEp+wX5QbsmbQLcSULqwS7FmbNRyECa2LWMrUWpe6ENIfNwB4jiw==",
       "cpu": [
         "x64",
         "arm64",
@@ -2430,9 +2430,9 @@
       }
     },
     "@evilmartians/lefthook": {
-      "version": "1.11.13",
-      "resolved": "https://registry.npmjs.org/@evilmartians/lefthook/-/lefthook-1.11.13.tgz",
-      "integrity": "sha512-CcR9u7lb3uCKD+295S2GfhROI6q9npTsJ/E07XupZZFO8sdYHm3Uo3x8t+lzKmI/7rCFA2t0MWRggjNrxpjXFg==",
+      "version": "1.13.6",
+      "resolved": "https://registry.npmjs.org/@evilmartians/lefthook/-/lefthook-1.13.6.tgz",
+      "integrity": "sha512-79vplrUBWL4Fkt59YkEBdSpqBVhNrY8t5+jEp+wX5QbsmbQLcSULqwS7FmbNRyECa2LWMrUWpe6ENIfNwB4jiw==",
       "dev": true
     },
     "@jridgewell/resolve-uri": {
