@@ -1,5 +1,5 @@
 # Base stage with Ubuntu for libraries
-FROM ubuntu:22.04 AS base
+FROM ubuntu:22.10 AS base
 
 # Install required libraries to have the files available
 RUN apt-get update && apt-get install -y \
@@ -13,7 +13,7 @@ RUN apt-get update && apt-get install -y \
     libboost-iostreams1.74.0
 
 # Download stage
-FROM ubuntu:22.04 AS downloader
+FROM ubuntu:22.10 AS downloader
 
 # Install tools needed for downloading
 RUN apt-get update && apt-get install -y \
@@ -39,7 +39,7 @@ RUN VERSION="2.1.2" && \
     chmod +x PotreeConverter/PotreeConverter
 
 # Runtime stage with Debian slim
-FROM ubuntu:22.04
+FROM ubuntu:22.10
 
 # Create necessary directories
 RUN mkdir -p /lib/x86_64-linux-gnu /usr/lib/x86_64-linux-gnu
