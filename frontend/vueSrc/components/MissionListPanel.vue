@@ -45,6 +45,15 @@
               <q-card-section>
                 <div class="row items-center justify-between q-mb-sm">
                   <div class="col ellipsis text-weight-medium">
+                    <q-icon
+                      v-if="props.row.is_protected"
+                      name="lock"
+                      size="xs"
+                      color="grey-6"
+                      class="q-mr-xs"
+                    >
+                      <q-tooltip>This mission needs a password</q-tooltip>
+                    </q-icon>
                     {{ props.row.name || props.row.mission_key }}
                   </div>
                   <div class="row items-center q-gutter-xs">
@@ -133,6 +142,15 @@
               <template v-if="col.name === 'name'">
                 <div class="column" style="max-width: 150px">
                   <div class="ellipsis">
+                    <q-icon
+                      v-if="props.row.is_protected"
+                      name="lock"
+                      size="xs"
+                      color="grey-6"
+                      class="q-mr-xs"
+                    >
+                      <q-tooltip>This mission needs a password</q-tooltip>
+                    </q-icon>
                     {{ props.row.name || props.row.mission_key }}
                   </div>
                   <div
@@ -244,6 +262,7 @@ interface MissionMetadata {
 
 interface Mission {
   mission_key: string;
+  is_protected?: boolean;
   name?: string | null;
   date?: string | null;
   processing_status: string;

@@ -6,8 +6,8 @@ import sqlite3
 
 from .base import get_db_connection, QueryResult, logger
 from src.api.mission_protection_utils import (
-    filter_protected_missions,
     is_mission_protected,
+    redact_protected_missions,
     validate_mission_password,
 )
 
@@ -61,12 +61,10 @@ internal_router = APIRouter()
 async def get_potree_metacloud_state_public(
     limit: int = Query(100, ge=1, le=1000),
     offset: int = Query(0, ge=0),
-    x_mission_password: Optional[str] = Header(None, description="Password for protected missions"),
 ):
-    """Get potree metacloud state (Public API - protected missions are hidden unless a valid password is given)"""
+    """Get potree metacloud state (Public API - protected missions are listed without their details)"""
     result = await get_potree_metacloud_state_internal(limit, offset)
-    result.data = filter_protected_missions(result.data, x_mission_password)
-    result.count = len(result.data)
+    result.data = redact_protected_missions(result.data)
     return result
 
 

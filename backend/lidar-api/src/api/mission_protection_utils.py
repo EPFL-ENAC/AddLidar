@@ -91,6 +91,35 @@ def filter_protected_missions(rows: List, password: Optional[str] = None) -> Lis
     return data
 
 
+# What the public mission list shows of a protected mission
+_PUBLIC_FIELDS = {
+    "mission_key",
+    "name",
+    "date",
+    "processing_status",
+    "last_checked",
+    "last_processed",
+    "last_checked_time",
+    "last_processed_time",
+}
+
+
+def redact_protected_missions(rows: List[Dict]) -> List[Dict]:
+    """Keep each mission in the list, but empty the details of protected ones.
+
+    Each row gets `is_protected`, so that the page can show a lock. The list
+    takes no password: it would be compared with the hash of each protected
+    mission. The route of a single mission returns the details.
+    """
+    data = []
+    for row in rows:
+        is_protected = is_mission_protected(row["mission_key"])
+        if is_protected:
+            row = {field: value if field in _PUBLIC_FIELDS else None for field, value in row.items()}
+        data.append({**row, "is_protected": is_protected})
+    return data
+
+
 def check_mission_access(mission_key: str, password: Optional[str] = None) -> None:
     """Check if access to a mission is allowed, raise HTTPException if not"""
     if not mission_key:
