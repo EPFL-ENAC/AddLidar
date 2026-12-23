@@ -8,6 +8,8 @@ from pydantic import ValidationError
 from pathlib import Path
 import logging
 
+from src.api.archives import internal_router as archives_internal_router
+from src.api.archives import public_router as archives_public_router
 from src.api.routes import router as public_router
 from src.api.routes import internal_router as jobs_internal_router
 from src.api.rate_limit import PasswordLimitMiddleware
@@ -101,6 +103,8 @@ async def public_health():
 
 # Register routers
 public_app.include_router(public_router)
+public_app.include_router(archives_public_router)
+internal_app.include_router(archives_internal_router)
 internal_app.include_router(jobs_internal_router)
 internal_app.include_router(sqlite_internal_router, tags=["sqlite"])
 public_app.include_router(sqlite_public_router, tags=["sqlite"])

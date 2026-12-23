@@ -288,12 +288,25 @@ export const useDirectoryStore = defineStore("directory", () => {
     );
   }
 
-  // Get download URL for a path
-  function getDownloadUrl(path: string): string {
-    const cleanPath = path.startsWith("/") ? path.substring(1) : path;
-    const pathWithoutZips = cleanPath.replace("zips/", "");
-    console.log(`getDownloadUrl: ${pathWithoutZips}`);
-    return `${staticBasePath.value}/${pathWithoutZips}`;
+  // Get the download URL of an archive. For a protected mission, the backend
+  // checks the password and signs the link.
+  async function getDownloadUrl(path: string): Promise<string> {
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+    };
+    if (missionPassword.value) {
+      headers["X-Mission-Password"] = missionPassword.value;
+    }
+    const response = await fetch(`${apiBasePath.value}/archive-link`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ path }),
+    });
+    if (!response.ok) {
+      throw new Error(`HTTP error! Status: ${response.status}`);
+    }
+    const { url } = await response.json();
+    return `${staticBasePath.value}${url}`;
   }
 
   // Fetch metadata for a specific poincloud
