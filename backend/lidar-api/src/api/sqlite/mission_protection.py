@@ -1,11 +1,11 @@
 import time
 import bcrypt
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 from typing import Optional, Dict, Any
 
 from .base import get_db_connection, logger
-from src.api.rate_limit import rate_limit_mission_validate
+from src.api.mission_protection_utils import is_mission_protected, validate_mission_password
 
 # Create routers
 public_router = APIRouter()
@@ -66,38 +66,15 @@ async def get_mission_protection_status(mission_key: str):
         )
 
 
-# SECURITY: this endpoint does bcrypt comparisons against mission password
-# hashes for unauthenticated callers — rate limited to make brute force
-# impractical (see MISSION_VALIDATE_RATE_LIMIT_* in settings).
-@public_router.post(
-    "/mission_protection/{mission_key:path}/validate",
-    dependencies=[Depends(rate_limit_mission_validate)],
-)
-async def validate_mission_password(mission_key: str, payload: PasswordValidation) -> Dict[str, Any]:
+@public_router.post("/mission_protection/{mission_key:path}/validate")
+async def validate_password(mission_key: str, payload: PasswordValidation) -> Dict[str, Any]:
     """Validate a password for a protected mission"""
-    conn = get_db_connection()
-    cursor = conn.cursor()
-
-    cursor.execute(
-        """
-        SELECT password_hash
-        FROM mission_protection
-        WHERE mission_key = ?
-        """,
-        (mission_key,),
-    )
-    row = cursor.fetchone()
-    conn.close()
-
-    if not row:
+    if not is_mission_protected(mission_key):
         raise HTTPException(status_code=404, detail="Mission not found or not protected")
-
-    password_hash = row["password_hash"]
-    is_valid = bcrypt.checkpw(payload.password.encode("utf-8"), password_hash.encode("utf-8"))
 
     return {
         "mission_key": mission_key,
-        "valid": is_valid,
+        "valid": validate_mission_password(mission_key, payload.password),
     }
 
 

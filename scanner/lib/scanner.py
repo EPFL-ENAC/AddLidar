@@ -345,6 +345,11 @@ class DirectoryScanner:
 
         logger.info(f"Found {len(existing_missions)} missions in storage")
 
+        # An empty storage is a mount problem, not a real deletion of all missions
+        if not existing_missions:
+            logger.error("No mission found in storage. Aborting the cleanup.")
+            return deleted_missions
+
         # Find missions that are in DB but not in storage
         for mission in db_missions:
             mission_key = mission.get("mission_key")
@@ -383,18 +388,21 @@ class DirectoryScanner:
             logger.error(f"Invalid zip_root path: {self.zip_root}. Aborting deletion.")
             return
 
+        # SAFETY CHECK: a mission is one folder name, so its files cannot be outside
+        # zip_root or in the shared folders
+        if (
+            mission_key in ("", ".", "..", "Footprints", "Potree")
+            or "/" in mission_key
+            or "\0" in mission_key
+        ):
+            logger.error(f"Invalid mission name: {mission_key!r}. Aborting deletion.")
+            return
+
         try:
             # Delete footprint file
             footprint_path = os.path.join(
                 self.zip_root, "Footprints", f"{mission_key}.geojson"
             )
-
-            # SAFETY: Verify the path is within zip_root before deletion
-            if not footprint_path.startswith(self.zip_root):
-                logger.error(
-                    f"SAFETY CHECK FAILED: footprint_path {footprint_path} is not within zip_root {self.zip_root}"
-                )
-                return
 
             if os.path.exists(footprint_path):
                 os.remove(footprint_path)
@@ -404,13 +412,6 @@ class DirectoryScanner:
             # Delete potree output directory
             potree_output_path = os.path.join(self.zip_root, "Potree", mission_key)
 
-            # SAFETY: Verify the path is within zip_root before deletion
-            if not potree_output_path.startswith(self.zip_root):
-                logger.error(
-                    f"SAFETY CHECK FAILED: potree_output_path {potree_output_path} is not within zip_root {self.zip_root}"
-                )
-                return
-
             if os.path.exists(potree_output_path):
                 shutil.rmtree(potree_output_path)
                 deleted_files.append(potree_output_path)
@@ -419,13 +420,6 @@ class DirectoryScanner:
             # Delete archive files for all folders in this mission
             # Pattern: mission_key/folder_name.tar.gz
             mission_archive_dir = os.path.join(self.zip_root, mission_key)
-
-            # SAFETY: Verify the path is within zip_root before deletion
-            if not mission_archive_dir.startswith(self.zip_root):
-                logger.error(
-                    f"SAFETY CHECK FAILED: mission_archive_dir {mission_archive_dir} is not within zip_root {self.zip_root}"
-                )
-                return
 
             if os.path.exists(mission_archive_dir):
                 shutil.rmtree(mission_archive_dir)

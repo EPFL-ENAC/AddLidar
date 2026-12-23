@@ -1,5 +1,5 @@
 from pydantic import BaseModel
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any
 import sqlite3
 import logging
 import os
@@ -93,10 +93,8 @@ async def query_table(
     table_name: str,
     limit: int = Query(100, ge=1, le=1000),
     offset: int = Query(0, ge=0),
-    columns: Optional[str] = None,
-    where: Optional[str] = None,
 ):
-    """Query data from a table with optional filters"""
+    """Read the rows of a table"""
     conn = get_db_connection()
     cursor = conn.cursor()
 
@@ -109,22 +107,9 @@ async def query_table(
         conn.close()
         raise HTTPException(status_code=404, detail=f"Table '{table_name}' not found")
 
-    # Build query
-    selected_columns = "*"
-    if columns:
-        selected_columns = columns
-
-    query = f"SELECT {selected_columns} FROM {table_name}"
-    count_query = f"SELECT COUNT(*) as count FROM {table_name}"
-
-    if where:
-        query += f" WHERE {where}"
-        count_query += f" WHERE {where}"
-
-    query += f" LIMIT {limit} OFFSET {offset}"
-
-    # Execute query
-    cursor.execute(query)
+    # The name is the one of an existing table (see the check above)
+    count_query = f'SELECT COUNT(*) as count FROM "{table_name}"'
+    cursor.execute(f'SELECT * FROM "{table_name}" LIMIT ? OFFSET ?', (limit, offset))
     rows = cursor.fetchall()
 
     # Get total count

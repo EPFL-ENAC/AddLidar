@@ -113,6 +113,76 @@ async def get_folder_state_internal(
     return QueryResult(data=data, count=count)
 
 
+# Before /folder_state/{folder_key:path}, which also matches these paths
+@public_router.get("/folder_state/prefix/{subpath:path}", response_model=QueryResult)
+async def get_folder_state_by_subpath_public(
+    subpath: str,
+    limit: int = Query(100, ge=1, le=1000),
+    offset: int = Query(0, ge=0),
+    x_mission_password: Optional[str] = Header(None, description="Password for protected missions"),
+) -> QueryResult:
+    """Get folder state for subpath prefix (Public API - enforces password protection)."""
+    result = await get_folder_state_by_subpath_internal(subpath, limit, offset)
+    result.data = filter_protected_missions(result.data, x_mission_password)
+    result.count = len(result.data)
+    return result
+
+
+@internal_router.get("/folder_state/prefix/{subpath:path}", response_model=QueryResult)
+async def get_folder_state_by_subpath_internal(
+    subpath: str,
+    limit: int = Query(100, ge=1, le=1000),
+    offset: int = Query(0, ge=0),
+) -> QueryResult:
+    """Get folder state for subpath prefix (Internal API - no password protection)."""
+    conn = get_db_connection()
+    cursor = conn.cursor()
+
+    # Use the subpath as a prefix filter
+    filter_value = f"{subpath}%"
+
+    # Query with new schema filtered by subpath
+    query = """
+    SELECT
+      folder_key,
+      mission_key,
+      fp,
+      output_path,
+      size_kb,
+      file_count,
+      last_checked,
+      last_processed,
+      processing_time,
+      processing_status,
+      error_message,
+      detailed_error_message,
+      datetime(last_checked,'unixepoch') AS last_checked_time,
+      datetime(last_processed,'unixepoch') AS last_processed_time
+    FROM folder_state
+    WHERE folder_key LIKE ?
+    ORDER BY last_checked DESC
+    LIMIT ? OFFSET ?
+    """
+
+    # Execute query with subpath filter
+    cursor.execute(query, (filter_value, limit, offset))
+    rows = cursor.fetchall()
+
+    # Get total count for the filtered subpath
+    count_query = """
+    SELECT COUNT(*) as count FROM folder_state WHERE folder_key LIKE ?
+    """
+    cursor.execute(count_query, (filter_value,))
+    count = cursor.fetchone()["count"]
+
+    conn.close()
+
+    # Convert rows to list of dictionaries - no password filtering for internal API
+    data = [dict(row) for row in rows]
+
+    return QueryResult(data=data, count=count)
+
+
 @public_router.get("/folder_state/{folder_key:path}", response_model=Dict[str, Any])
 async def get_folder_state_by_key_public(
     folder_key: str,
@@ -248,75 +318,6 @@ async def update_folder_state(folder_key: str, update_data: FolderStateUpdate):
         "message": "Folder state updated successfully",
         "record": dict(updated_record),
     }
-
-
-@public_router.get("/folder_state/prefix/{subpath:path}", response_model=QueryResult)
-async def get_folder_state_by_subpath_public(
-    subpath: str,
-    limit: int = Query(100, ge=1, le=1000),
-    offset: int = Query(0, ge=0),
-    x_mission_password: Optional[str] = Header(None, description="Password for protected missions"),
-) -> QueryResult:
-    """Get folder state for subpath prefix (Public API - enforces password protection)."""
-    result = await get_folder_state_by_subpath_internal(subpath, limit, offset)
-    result.data = filter_protected_missions(result.data, x_mission_password)
-    result.count = len(result.data)
-    return result
-
-
-@internal_router.get("/folder_state/prefix/{subpath:path}", response_model=QueryResult)
-async def get_folder_state_by_subpath_internal(
-    subpath: str,
-    limit: int = Query(100, ge=1, le=1000),
-    offset: int = Query(0, ge=0),
-) -> QueryResult:
-    """Get folder state for subpath prefix (Internal API - no password protection)."""
-    conn = get_db_connection()
-    cursor = conn.cursor()
-
-    # Use the subpath as a prefix filter
-    filter_value = f"{subpath}%"
-
-    # Query with new schema filtered by subpath
-    query = """
-    SELECT
-      folder_key,
-      mission_key,
-      fp,
-      output_path,
-      size_kb,
-      file_count,
-      last_checked,
-      last_processed,
-      processing_time,
-      processing_status,
-      error_message,
-      detailed_error_message,
-      datetime(last_checked,'unixepoch') AS last_checked_time,
-      datetime(last_processed,'unixepoch') AS last_processed_time
-    FROM folder_state
-    WHERE folder_key LIKE ?
-    ORDER BY last_checked DESC
-    LIMIT ? OFFSET ?
-    """
-
-    # Execute query with subpath filter
-    cursor.execute(query, (filter_value, limit, offset))
-    rows = cursor.fetchall()
-
-    # Get total count for the filtered subpath
-    count_query = """
-    SELECT COUNT(*) as count FROM folder_state WHERE folder_key LIKE ?
-    """
-    cursor.execute(count_query, (filter_value,))
-    count = cursor.fetchone()["count"]
-
-    conn.close()
-
-    # Convert rows to list of dictionaries - no password filtering for internal API
-    data = [dict(row) for row in rows]
-
-    return QueryResult(data=data, count=count)
 
 
 @public_router.get("/mission_folders/{mission_key:path}", response_model=QueryResult)
