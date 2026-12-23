@@ -75,7 +75,7 @@ def _read_json_env(name: str, expected_type: type) -> Optional[Any]:
 def get_node_scheduling_config() -> Tuple[Optional[List[Dict]], Optional[Dict]]:
     """Get the node scheduling of the jobs from the environment.
 
-    JOB_NODE_SELECTOR is a JSON object, for example {"rcpnas3": "available"}.
+    JOB_NODE_SELECTOR is a JSON object, for example {"size": "large"}.
     JOB_TOLERATIONS is a JSON list of objects with the keys key, value,
     operator and effect. A variable that is not set gives None, and the
     jobs then get no node selector or no toleration.

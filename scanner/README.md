@@ -98,7 +98,7 @@ docker run -v /path/to/lidar:/lidar -v /path/to/zips:/zips lidar-scanner
 
 ### Node Scheduling
 
-- `JOB_NODE_SELECTOR` - Node selector of the compression and Potree jobs, as a JSON object, for example `{"rcpnas3":"available"}` (default: not set, no node selector)
+- `JOB_NODE_SELECTOR` - Node selector of the compression and Potree jobs, as a JSON object, for example `{"size":"large"}` (default: not set, no node selector)
 - `JOB_TOLERATIONS` - Tolerations of the jobs, as a JSON list of objects with the keys `key`, `value`, `operator` and `effect` (default: not set, no toleration)
 
 A value that is not valid JSON stops the job creation with an error.

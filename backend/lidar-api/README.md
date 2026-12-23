@@ -56,7 +56,7 @@ The application uses the following environment variables, which are defined in `
 
 The export jobs also read two optional variables, outside `settings.py`:
 
-- `JOB_NODE_SELECTOR`: node selector of the jobs, as a JSON object, for example `{"rcpnas3":"available"}`. If it is not set, the jobs have no node selector.
+- `JOB_NODE_SELECTOR`: node selector of the jobs, as a JSON object, for example `{"size":"large"}`. If it is not set, the jobs have no node selector.
 - `JOB_TOLERATIONS`: tolerations of the jobs, as a JSON list of objects with the keys `key`, `value`, `operator` and `effect`. If it is not set, the jobs have no toleration.
 
 A value that is not valid JSON stops the job creation with an error.
