@@ -123,7 +123,7 @@ export const useDirectoryStore = defineStore("directory", () => {
   async function validatePassword(
     missionKey: string,
     password: string,
-  ): Promise<boolean> {
+  ): Promise<"valid" | "invalid" | "too-many-tries"> {
     try {
       const response = await fetch(
         `${apiBasePath.value}/sqlite/mission_protection/${missionKey}/validate`,
@@ -134,15 +134,18 @@ export const useDirectoryStore = defineStore("directory", () => {
         },
       );
 
+      if (response.status === 429) {
+        return "too-many-tries";
+      }
       if (!response.ok) {
-        return false;
+        return "invalid";
       }
 
       const data = await response.json();
-      return data.valid === true;
+      return data.valid === true ? "valid" : "invalid";
     } catch (err) {
       console.error(`Error validating password for ${missionKey}:`, err);
-      return false;
+      return "invalid";
     }
   }
 

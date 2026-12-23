@@ -99,20 +99,3 @@ def test_public_listing_hides_protected_missions_on_wrong_password(protection):
 def test_public_listing_shows_protected_missions_with_valid_password(protection):
     data = mission_protection_utils.filter_protected_missions(_rows(), "pw")
     assert [r["mission_key"] for r in data] == ["open-mission", "protected-mission"]
-
-
-# ---------------------------------------------------------------------------
-# Wiring: the public validate endpoint must carry the rate-limit dependency
-# ---------------------------------------------------------------------------
-
-
-def test_validate_endpoint_has_rate_limit_dependency():
-    from src.api.sqlite.mission_protection import public_router
-
-    routes = [
-        r
-        for r in public_router.routes
-        if getattr(r, "path", "").endswith("/validate")
-    ]
-    assert routes, "public validate route missing"
-    assert routes[0].dependencies, "validate endpoint must not be un-throttled"

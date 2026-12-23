@@ -1,4 +1,4 @@
-from fastapi import APIRouter, BackgroundTasks, WebSocket, WebSocketDisconnect, Header
+from fastapi import APIRouter, BackgroundTasks, HTTPException, WebSocket, WebSocketDisconnect, Header
 from fastapi.responses import JSONResponse, Response, FileResponse
 from pydantic import ValidationError
 import logging
@@ -217,6 +217,14 @@ async def start_job(
                 "error_type": "validation_error",
                 "message": f"Validation error: {str(e)}",
             },
+        )
+    except HTTPException as e:
+        # A refused password (403) or too many wrong passwords (429)
+        message = e.detail["error"] if isinstance(e.detail, dict) else e.detail
+        return JSONResponse(
+            status_code=e.status_code,
+            content={"error": message, "status": "Error", "error_type": "access_denied", "message": message},
+            headers=e.headers,
         )
     except Exception as e:
         logger.error(f"Unexpected error: {str(e)}")

@@ -9,8 +9,11 @@ which is the only purpose here.
 import threading
 import time
 from collections import defaultdict, deque
+from contextvars import ContextVar
+from typing import Optional
 
-from fastapi import HTTPException, Request
+from fastapi import HTTPException
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from src.config.settings import settings
 
@@ -58,26 +61,64 @@ class RateLimiter:
                 for stale_key, _ in ordered[:excess]:
                     del self._hits[stale_key]
 
-    @staticmethod
-    def client_key(request: Request) -> str:
-        """Best-effort client identity behind the cluster ingress.
-
-        The direct TCP peer is the ingress proxy, so every external client
-        would share one address; the ingress appends the real client address
-        as the last X-Forwarded-For entry, which we therefore prefer.
-        """
-        forwarded_for = request.headers.get("x-forwarded-for")
-        if forwarded_for:
-            return forwarded_for.split(",")[-1].strip()
-        return request.client.host if request.client else "unknown"
+    def refund(self, key: str) -> None:
+        """Take back the last hit of `key`."""
+        with self._lock:
+            queue = self._hits.get(key)
+            if queue:
+                queue.pop()
 
 
-mission_validate_limiter = RateLimiter(
+password_limiter = RateLimiter(
     settings.MISSION_VALIDATE_RATE_LIMIT_MAX,
     settings.MISSION_VALIDATE_RATE_LIMIT_WINDOW,
 )
 
 
-async def rate_limit_mission_validate(request: Request) -> None:
-    """FastAPI dependency: rate-limit mission password validation."""
-    mission_validate_limiter.check(RateLimiter.client_key(request))
+class PasswordAttempt:
+    """The password check of one request. It counts once, and only if the password is wrong."""
+
+    def __init__(self, key: str):
+        self.key = key
+        self._counted = False
+        self._accepted = False
+
+    def start(self) -> None:
+        """Count the attempt before the check. Raise HTTP 429 over the limit."""
+        if not self._counted and not self._accepted:
+            password_limiter.check(self.key)
+            self._counted = True
+
+    def accept(self) -> None:
+        """The password is right: take the attempt back."""
+        self._accepted = True
+        if self._counted:
+            password_limiter.refund(self.key)
+            self._counted = False
+
+
+# Empty outside the public app: the internal API has no limit
+current_attempt: ContextVar[Optional[PasswordAttempt]] = ContextVar("current_attempt", default=None)
+
+
+class PasswordLimitMiddleware:
+    """Give each public request its own PasswordAttempt.
+
+    The password check reads it, so a new route cannot forget the limit.
+    """
+
+    def __init__(self, app: ASGIApp):
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        # uvicorn puts the real client address here, if FORWARDED_ALLOW_IPS has the
+        # addresses of the gateway and of the load balancer
+        client = scope["client"][0] if scope.get("client") else "unknown"
+        token = current_attempt.set(PasswordAttempt(client))
+        try:
+            await self.app(scope, receive, send)
+        finally:
+            current_attempt.reset(token)

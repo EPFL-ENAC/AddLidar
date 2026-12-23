@@ -79,12 +79,12 @@ async function promptForPassword() {
     if (!directoryStore.activeMission) return;
 
     // Validate password
-    const isValid = await directoryStore.validatePassword(
+    const result = await directoryStore.validatePassword(
       directoryStore.activeMission,
       password,
     );
 
-    if (isValid) {
+    if (result === "valid") {
       directoryStore.setMissionPassword(password);
       $q.notify({
         type: "positive",
@@ -97,7 +97,10 @@ async function promptForPassword() {
     } else {
       $q.notify({
         type: "negative",
-        message: "Invalid password",
+        message:
+          result === "too-many-tries"
+            ? "Too many wrong passwords. Wait one minute."
+            : "Invalid password",
         position: "top",
       });
     }
