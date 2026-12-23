@@ -104,9 +104,19 @@ function getFolderName(path: string): string {
   return parts[parts.length - 1] || path;
 }
 
-function downloadArchive(archivePath: string | null): void {
+async function downloadArchive(archivePath: string | null): Promise<void> {
   if (!archivePath) return;
-  window.open(directoryStore.getDownloadUrl(archivePath), "_blank");
+  try {
+    // An archive is a download, so the page stays open
+    window.location.assign(await directoryStore.getDownloadUrl(archivePath));
+  } catch (err) {
+    console.error(`Error downloading ${archivePath}:`, err);
+    $q.notify({
+      type: "negative",
+      message: "The archive is not available",
+      position: "top",
+    });
+  }
 }
 
 watch(
