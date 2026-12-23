@@ -122,7 +122,7 @@ addlidar.epfl.ch/
 ### Prerequisites
 
 - Node.js 20+
-- Python 3.9+
+- Python 3.14+
 - Docker
 - Kubernetes cluster access (optional)
 

@@ -111,9 +111,10 @@ docker run -v /path/to/lidar:/lidar -v /path/to/zips:/zips lidar-scanner
 
 - `kubernetes` - Kubernetes Python client
 - `requests` - HTTP library for API communication
-- `pydantic` - Data validation
 - `jinja2` - Template engine for Kubernetes job definitions
-- `sqlite-utils` - SQLite utilities (legacy dependency)
+- `pyyaml` - YAML parser for the job definitions
+
+The versions are in `uv.lock`. To upgrade them, run `uv lock --upgrade`.
 
 ## Kubernetes Integration
 

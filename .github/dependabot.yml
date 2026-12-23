@@ -19,7 +19,9 @@ updates:
       - "dependencies"
 
   - package-ecosystem: "uv"
-    directory: "/backend/lidar-api"
+    directories:
+      - "/backend/lidar-api"
+      - "/scanner"
     schedule:
       interval: "daily"
     target-branch: "dev"

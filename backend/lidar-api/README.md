@@ -17,7 +17,8 @@ lidar-api
 │ │ └── k8s_addlidarmanager.py # Logic for creating k8s jobs
 | | └── parse_docker_error.py # Logic to properly get logs
 ├── Dockerfile # Instructions to build the Docker image
-├── requirements.txt # Python dependencies
+├── pyproject.toml # Python dependencies
+├── uv.lock # Exact versions, made by uv
 ├── docker-compose.yml # Docker Compose configurations
 ├── Makefile # Common development commands
 └── README.md # Project documentation
