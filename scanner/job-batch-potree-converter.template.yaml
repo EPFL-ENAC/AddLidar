@@ -55,10 +55,24 @@ spec:
         {{ key }}: {{ value }}
         {% endfor %}
       {% endif %}
+      # The jobs do not call the Kubernetes API
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
       restartPolicy: Never
       initContainers:
         - name: "prepare-metacloud"
-          image: "docker.io/library/bash:5.1"
+          image: "{{ potree_converter_image_registry | default('ghcr.io') }}/{{ potree_converter_image_name | default('epfl-enac/epfl-eso/addlidar/potree-converter') }}:{{ potree_converter_image_tag | default('latest') }}{% if potree_converter_image_sha256 %}@sha256:{{ potree_converter_image_sha256 }}{% endif %}"
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           command:
             - "bash"
             - "-c"
@@ -98,6 +112,8 @@ spec:
               readOnly: true
             - mountPath: /data
               name: data
+            - mountPath: /tmp
+              name: tmp
           resources:
             limits:
               cpu: "100m"
@@ -109,6 +125,11 @@ spec:
         - name: "potree-converter"
           image: "{{ potree_converter_image_registry | default('ghcr.io') }}/{{ potree_converter_image_name | default('epfl-enac/epfl-eso/addlidar/potree-converter') }}:{{ potree_converter_image_tag | default('latest') }}{% if potree_converter_image_sha256 %}@sha256:{{ potree_converter_image_sha256 }}{% endif %}"
           imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           command: ["/bin/bash", "-c"]
           args:
             - |
@@ -245,6 +266,8 @@ spec:
               mountPath: "/potree"
             - mountPath: "/data"
               name: data
+            - mountPath: /tmp
+              name: tmp
           resources:
             requests:
               cpu: "{{ potree_cpu_request | default('2') }}"
@@ -254,6 +277,8 @@ spec:
               memory: "{{ potree_memory_limit | default('128Gi') }}"
       volumes:
         - name: data
+          emptyDir: {}
+        - name: tmp
           emptyDir: {}
         - name: fts-addlidar
           persistentVolumeClaim:

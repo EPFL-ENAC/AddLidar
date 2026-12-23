@@ -55,10 +55,24 @@ spec:
         {{ key }}: {{ value }}
         {% endfor %}
       {% endif %}
+      # The jobs do not call the Kubernetes API
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
       restartPolicy: Never
       initContainers:
         - name: "prepare-folders"
-          image: "docker.io/library/bash"
+          image: "{{ compression_image_registry | default('ghcr.io') }}/{{ compression_image_name | default('epfl-enac/epfl-eso/addlidar/compression') }}:{{ compression_image_tag | default('latest') }}{% if compression_image_sha256 %}@sha256:{{ compression_image_sha256 }}{% endif %}"
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           command:
             - "bash"
             - "-c"
@@ -97,6 +111,8 @@ spec:
               readOnly: true
             - mountPath: /data
               name: data
+            - mountPath: /tmp
+              name: tmp
           resources:
             limits:
               memory: "100Mi"
@@ -106,6 +122,11 @@ spec:
         - name: "compression"
           image: "{{ compression_image_registry | default('ghcr.io') }}/{{ compression_image_name | default('epfl-enac/epfl-eso/addlidar/compression') }}:{{ compression_image_tag | default('latest') }}{% if compression_image_sha256 %}@sha256:{{ compression_image_sha256 }}{% endif %}"
           imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           command: ["/bin/bash", "-c"]
           args:
             - |
@@ -228,6 +249,8 @@ spec:
               mountPath: "{{ zip_dir }}"
             - mountPath: /data
               name: data
+            - mountPath: /tmp
+              name: tmp
           resources:
             requests:
               cpu: "{{ compression_cpu_request | default('1') }}"
@@ -237,6 +260,8 @@ spec:
               memory: "{{ compression_memory_limit | default('16Gi') }}"
       volumes:
         - name: data
+          emptyDir: {}
+        - name: tmp
           emptyDir: {}
         - name: fts-addlidar
           persistentVolumeClaim:

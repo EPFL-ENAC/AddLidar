@@ -1,6 +1,7 @@
 # Both stages use Wolfi (glibc, few packages, patched daily), as the other
-# ENAC-IT images. The tag is not pinned: each build takes the current base image.
-FROM cgr.dev/chainguard/wolfi-base:latest AS builder
+# ENAC-IT images. Dependabot updates the digest, and the
+# upgrade below takes the current packages.
+FROM cgr.dev/chainguard/wolfi-base:latest@sha256:0832f44406b8c9adac5783a829e2cae1daa7a7f32f56e61135f13151995385fc AS builder
 
 RUN apk add --no-cache python-3.14
 COPY --from=ghcr.io/astral-sh/uv:0.13 /uv /usr/local/bin/uv
@@ -14,7 +15,7 @@ COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-cache --no-install-project
 
 # Final image: no uv, no pip, no build tools
-FROM cgr.dev/chainguard/wolfi-base:latest
+FROM cgr.dev/chainguard/wolfi-base:latest@sha256:0832f44406b8c9adac5783a829e2cae1daa7a7f32f56e61135f13151995385fc
 
 # The value changes on each commit, so the upgrade never comes from the cache
 ARG GIT_SHA=local
@@ -27,6 +28,8 @@ COPY scanner.py job-batch-compression.template.yaml job-batch-potree-converter.t
 COPY lib/ ./lib/
 
 ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1
+
+USER 1000:1000
 
 # Command to run the script with the specified arguments
 CMD ["python", "scanner.py", "--original-root", "/lidar", "--zip-root", "/zips"]
