@@ -1,4 +1,4 @@
-import maplibregl from "maplibre-gl";
+import type * as maplibregl from "maplibre-gl";
 
 // Tune this to make footprints stay polygons longer (lower) or switch to markers earlier (higher).
 // It's the on-screen pixel size below which a footprint is "too small to read" and becomes a marker.
