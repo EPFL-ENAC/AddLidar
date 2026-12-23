@@ -628,33 +628,48 @@ function updateMapStyling() {
 
 // === Hover / popup ===
 
-function buildPopupHtml(opts: {
+// The names come from the files of the missions, so they are shown as text only
+function buildPopup(opts: {
   missionKey: string;
   status: string;
   lineId?: number | string | null;
   lastChecked?: string | null;
   lastProcessed?: string | null;
-}) {
-  const statusLabel =
-    opts.status.charAt(0).toUpperCase() + opts.status.slice(1);
-  return `
-    <div class="mission-popup">
-      <h4>${opts.missionKey}</h4>
-      ${opts.lineId ? `<p><strong>Line ID:</strong> ${opts.lineId}</p>` : ""}
-      <p><strong>Status:</strong> ${statusLabel}</p>
-      ${opts.lastChecked ? `<p><strong>Last Checked:</strong> ${new Date(opts.lastChecked).toLocaleString()}</p>` : ""}
-      ${opts.lastProcessed ? `<p><strong>Last Processed:</strong> ${new Date(opts.lastProcessed).toLocaleString()}</p>` : ""}
-      <p class="popup-hint">Click to select mission</p>
-    </div>
-  `;
+}): HTMLElement {
+  const root = document.createElement("div");
+  root.className = "mission-popup";
+
+  const title = document.createElement("h4");
+  title.textContent = opts.missionKey;
+  root.append(title);
+
+  const addLine = (label: string, value: string) => {
+    const line = document.createElement("p");
+    const strong = document.createElement("strong");
+    strong.textContent = `${label}:`;
+    line.append(strong, ` ${value}`);
+    root.append(line);
+  };
+  if (opts.lineId) addLine("Line ID", String(opts.lineId));
+  addLine("Status", opts.status.charAt(0).toUpperCase() + opts.status.slice(1));
+  if (opts.lastChecked)
+    addLine("Last Checked", new Date(opts.lastChecked).toLocaleString());
+  if (opts.lastProcessed)
+    addLine("Last Processed", new Date(opts.lastProcessed).toLocaleString());
+
+  const hint = document.createElement("p");
+  hint.className = "popup-hint";
+  hint.textContent = "Click to select mission";
+  root.append(hint);
+  return root;
 }
 
-function showPopup(lngLat: maplibregl.LngLatLike, html: string) {
+function showPopup(lngLat: maplibregl.LngLatLike, content: HTMLElement) {
   if (!map) return;
   if (!popup) {
     popup = new maplibregl.Popup({ closeButton: false, closeOnClick: false });
   }
-  popup.setLngLat(lngLat).setHTML(html).addTo(map);
+  popup.setLngLat(lngLat).setDOMContent(content).addTo(map);
 }
 
 function handlePolygonHover(e: maplibregl.MapLayerMouseEvent) {
@@ -668,7 +683,7 @@ function handlePolygonHover(e: maplibregl.MapLayerMouseEvent) {
   emit("missionHover", props_.mission_key);
   showPopup(
     e.lngLat,
-    buildPopupHtml({
+    buildPopup({
       missionKey: props_.mission_key,
       status: props_.processing_status || "unknown",
       lineId: props_.line_id,
@@ -689,7 +704,7 @@ function handleMarkerHover(e: maplibregl.MapLayerMouseEvent) {
   const mission = props.missions.find((m) => m.mission_key === key);
   showPopup(
     e.lngLat,
-    buildPopupHtml({
+    buildPopup({
       missionKey: key,
       status: mission?.processing_status || "unknown",
       lastChecked: mission?.last_checked_time,
