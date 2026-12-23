@@ -10,6 +10,7 @@ import logging
 
 from src.api.routes import router as public_router
 from src.api.routes import internal_router as jobs_internal_router
+from src.api.rate_limit import PasswordLimitMiddleware
 from src.api.scanner import router as scanner_router
 from src.api.sqlite.index import public_router as sqlite_public_router
 from src.api.sqlite.index import internal_router as sqlite_internal_router
@@ -53,6 +54,8 @@ async def lifespan(app: FastAPI):
 
 # Create public app (external access)
 public_app = FastAPI(title="AddLidar API - Public", root_path=settings.PATH_PREFIX, lifespan=lifespan)
+
+public_app.add_middleware(PasswordLimitMiddleware)
 
 # Create internal app (cluster-only access)
 internal_app = FastAPI(title="AddLidar API - Internal", root_path=settings.PATH_PREFIX, lifespan=lifespan)

@@ -6,6 +6,7 @@ import logging
 from typing import Dict, List, Optional
 from fastapi import HTTPException, Header
 
+from src.api.rate_limit import current_attempt
 from src.config.settings import settings
 
 logger = logging.getLogger(__name__)
@@ -50,7 +51,20 @@ def is_mission_protected(mission_key: str) -> bool:
 
 
 def validate_mission_password(mission_key: str, password: str) -> bool:
-    """Validate a password for a protected mission"""
+    """Validate a password for a protected mission.
+
+    Raise HTTP 429 if the client sent too many wrong passwords.
+    """
+    attempt = current_attempt.get()
+    if attempt:
+        attempt.start()
+    is_valid = _is_password_valid(mission_key, password)
+    if attempt and is_valid:
+        attempt.accept()
+    return is_valid
+
+
+def _is_password_valid(mission_key: str, password: str) -> bool:
     try:
         conn = get_db_connection()
         cursor = conn.cursor()
@@ -79,14 +93,17 @@ def filter_protected_missions(rows: List, password: Optional[str] = None) -> Lis
     to callers that have not authenticated for that mission.
     """
     data = []
+    is_visible: Dict[str, bool] = {}
     for row in rows:
         row_dict = dict(row)
         mission_key = row_dict.get("mission_key")
 
-        if mission_key and is_mission_protected(mission_key):
-            if password and validate_mission_password(mission_key, password):
-                data.append(row_dict)
-        else:
+        # One check per mission: each password check is slow on purpose
+        if mission_key and mission_key not in is_visible:
+            is_visible[mission_key] = not is_mission_protected(mission_key) or bool(
+                password and validate_mission_password(mission_key, password)
+            )
+        if not mission_key or is_visible[mission_key]:
             data.append(row_dict)
     return data
 
