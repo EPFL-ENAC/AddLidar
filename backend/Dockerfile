@@ -1,8 +1,8 @@
 # Both stages use Wolfi (glibc, few packages, patched daily), as the other
 # ENAC-IT images. The venv points at the Python of the image, so both stages
-# install the same python package. The tag is not pinned: each build takes the
-# current base image.
-FROM cgr.dev/chainguard/wolfi-base:latest AS builder
+# install the same python package. Dependabot updates the digest, and
+# the upgrade below takes the current packages.
+FROM cgr.dev/chainguard/wolfi-base:latest@sha256:0832f44406b8c9adac5783a829e2cae1daa7a7f32f56e61135f13151995385fc AS builder
 
 RUN apk add --no-cache python-3.14
 COPY --from=ghcr.io/astral-sh/uv:0.13 /uv /usr/local/bin/uv
@@ -16,7 +16,7 @@ COPY lidar-api/pyproject.toml lidar-api/uv.lock ./
 RUN uv sync --frozen --no-dev --no-cache --no-install-project
 
 # Final image: no uv, no pip, no build tools
-FROM cgr.dev/chainguard/wolfi-base:latest
+FROM cgr.dev/chainguard/wolfi-base:latest@sha256:0832f44406b8c9adac5783a829e2cae1daa7a7f32f56e61135f13151995385fc
 
 # The value changes on each commit, so the upgrade never comes from the cache
 ARG GIT_SHA=local
@@ -30,6 +30,6 @@ ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1
 ENV PUBLIC_PORT=8000 INTERNAL_PORT=8001
 EXPOSE 8000 8001
 
-# The process runs as root, because the files on the mounted volumes
-# (database, pod logs, output) belong to root.
+# The database on the mounted volume belongs to this user
+USER 1000:1000
 CMD ["python", "-m", "src.main"]
