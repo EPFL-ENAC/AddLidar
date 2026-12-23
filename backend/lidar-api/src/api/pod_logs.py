@@ -19,17 +19,16 @@ router = APIRouter(prefix="/pod-logs", tags=["pod-logs"])
 LOG_STORAGE_PATH = os.getenv("POD_LOG_STORAGE_PATH", "/data/pod-logs")
 
 
-def _ensure_within_log_storage(log_path: Path) -> None:
-    """Raise 403 unless log_path resolves inside LOG_STORAGE_PATH.
+def _find_log(filename: str) -> Path:
+    """Return the log file with this name, or raise 404.
 
-    Parents-containment instead of str.startswith(): a bare prefix check also
-    accepts sibling directories (e.g. /data/pod-logs-evil/secret.txt passes a
-    '/data/pod-logs' prefix check).
+    The name comes from the request, so it is only compared with the files that
+    exist. It never becomes a part of a path.
     """
-    base = Path(LOG_STORAGE_PATH).resolve()
-    resolved = log_path.resolve()
-    if resolved != base and base not in resolved.parents:
-        raise HTTPException(status_code=403, detail="Access denied")
+    for log_file in Path(LOG_STORAGE_PATH).glob("*.log"):
+        if log_file.name == filename and log_file.is_file() and not log_file.is_symlink():
+            return log_file
+    raise HTTPException(status_code=404, detail="Log file not found")
 
 
 class LogFileInfo(BaseModel):
@@ -106,18 +105,12 @@ async def get_pod_log(filename: str):
         Log file content as plain text
     """
     try:
-        log_path = Path(LOG_STORAGE_PATH) / filename
-
-        if not log_path.exists() or not log_path.is_file():
-            raise HTTPException(status_code=404, detail="Log file not found")
-
-        # Security check: ensure the file is within LOG_STORAGE_PATH
-        _ensure_within_log_storage(log_path)
+        log_path = _find_log(filename)
 
         return FileResponse(
             path=log_path,
             media_type="text/plain",
-            filename=filename,
+            filename=log_path.name,
         )
 
     except HTTPException:
@@ -139,18 +132,12 @@ async def delete_pod_log(filename: str):
         Success message
     """
     try:
-        log_path = Path(LOG_STORAGE_PATH) / filename
-
-        if not log_path.exists() or not log_path.is_file():
-            raise HTTPException(status_code=404, detail="Log file not found")
-
-        # Security check: ensure the file is within LOG_STORAGE_PATH
-        _ensure_within_log_storage(log_path)
+        log_path = _find_log(filename)
 
         log_path.unlink()
-        logger.info(f"Deleted pod log file: {filename}")
+        logger.info(f"Deleted pod log file: {log_path.name}")
 
-        return JSONResponse(content={"message": f"Log file {filename} deleted successfully"})
+        return JSONResponse(content={"message": f"Log file {log_path.name} deleted successfully"})
 
     except HTTPException:
         raise
