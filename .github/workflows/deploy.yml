@@ -3,8 +3,7 @@ name: deploy
 
 "on":
   push:
-    branches:
-      - dev
+    branches: [dev]
     tags: ["v*.*.*"]
   workflow_dispatch:
 
@@ -13,11 +12,12 @@ jobs:
     permissions:
       contents: read
       packages: write
-    uses: EPFL-ENAC/epfl-enac-build-push-deploy-action/.github/workflows/deploy.yml@v3.0.5
+    uses: EPFL-ENAC/epfl-enac-build-push-deploy-action/.github/workflows/deploy.yml@v5.2.1
     secrets:
       token: ${{ secrets.CD_TOKEN }}
     with:
-      # Optional inputs can be passed here
-      ORG: epfl-eso #.e.g epfl-eso
-      REPO: addlidar # ex. addlidar
-      build_context: '["./backend", "./frontend", "./compression", "./scanner", "./potree-converter"]'
+      org: epfl-eso
+      repo: addlidar
+      build_context: '["./backend", "./compression", "./frontend", "./potree-converter", "./scanner"]'
+      # Rebuilds the layer that upgrades the system packages on each commit
+      build_args: GIT_SHA=${{ github.sha }}

@@ -34,7 +34,7 @@ We use conventional commits for consistency:
 
 ## Code Standards
 
-- **JavaScript/TypeScript**: ESLint + Prettier
+- **JavaScript/TypeScript**: oxlint + oxfmt
 - **CSS**: Use design tokens, no hardcoded values
 - **HTML**: WCAG AA compliant, semantic tags
 - **Python**: Follow PEP8
@@ -55,8 +55,7 @@ We use conventional commits for consistency:
 
 ### Editor Setup (Recommended)
 
-- ESLint plugin
-- Prettier plugin
+- Oxc plugin (oxlint and oxfmt)
 - TypeScript support
 - Stylelint plugin
 
@@ -64,7 +63,7 @@ We use conventional commits for consistency:
 
 **JavaScript/TypeScript**
 
-- Follow team standards with ESLint + Prettier
+- Follow team standards with oxlint + oxfmt
 
 **HTML**
 
