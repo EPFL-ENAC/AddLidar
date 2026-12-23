@@ -1,6 +1,7 @@
+**/.git
 node_modules
 build
 vueSrc/dist
 vueSrc/public/build
 vueSrc/public/libs
-.env
+**/.env*

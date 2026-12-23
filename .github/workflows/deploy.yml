@@ -6,6 +6,11 @@ name: deploy
     branches: [dev]
     tags: ["v*.*.*"]
   workflow_dispatch:
+    inputs:
+      rebuild:
+        description: Build all images again, also the unchanged ones
+        type: boolean
+        default: false
 
 jobs:
   deploy:
@@ -19,5 +24,6 @@ jobs:
       org: epfl-eso
       repo: addlidar
       build_context: '["./backend", "./compression", "./frontend", "./potree-converter", "./scanner"]'
-      # Rebuilds the layer that upgrades the system packages on each commit
-      build_args: GIT_SHA=${{ github.sha }}
+      # Rebuilds the layer that upgrades the system packages on each run
+      build_args: GIT_SHA=${{ github.sha }}-${{ github.run_id }}
+      reuse_unchanged_images: ${{ !inputs.rebuild }}

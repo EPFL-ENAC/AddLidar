@@ -1,5 +1,5 @@
 # Download stage
-FROM ubuntu:24.04 AS downloader
+FROM ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09 AS downloader
 
 # Install tools needed for downloading
 RUN apt-get update && apt-get install -y \
@@ -25,7 +25,7 @@ RUN VERSION="2.1.2" && \
     chmod +x PotreeConverter/PotreeConverter
 
 # Runtime stage
-FROM ubuntu:24.04
+FROM ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09
 
 # The value changes on each commit, so the upgrade never comes from the cache
 ARG GIT_SHA=local
@@ -47,6 +47,8 @@ COPY entrypoint.sh /entrypoint.sh
 
 # Set permissions
 RUN chmod +x /app/PotreeConverter /entrypoint.sh
+
+USER 1000:1000
 
 ENTRYPOINT ["/entrypoint.sh"]
 CMD ["--help"]
