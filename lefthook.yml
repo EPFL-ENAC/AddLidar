@@ -18,12 +18,14 @@ pre-push:
 pre-commit:
   parallel: true
   commands:
-    prettier:
+    oxfmt:
       glob: "*"
-      tags: prettier
-      run: npx prettier --write {staged_files}
-    eslint:
+      tags: oxfmt
+      run: npx oxfmt --no-error-on-unmatched-pattern {staged_files}
+      stage_fixed: true
+    oxlint:
       root: "frontend/"
-      glob: "vueSrc/**/*.{js,ts,jsx,tsx,vue}"
-      tags: frontend eslint
+      glob: "*.{js,cjs,ts,vue}"
+      tags: frontend oxlint
       run: npm run lint:fix
+      stage_fixed: true

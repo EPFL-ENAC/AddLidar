@@ -41,12 +41,13 @@ uninstall:
 
 lint:
 	@echo "Running linter..."
-	npx prettier --check .
+	npx oxfmt --check .
+	cd frontend && npm run lint
 	@echo "Linting complete!"
 
 format:
 	@echo "Running formatter..."
-	npx prettier --write .
+	npx oxfmt .
 	@echo "Formatting complete!"
 
 # Development commands
@@ -339,7 +340,7 @@ help:
 	@echo ""
 	@echo "Code Quality:"
 	@echo "  lint                      - Run linter on all code"
-	@echo "  format                    - Format all code with prettier"
+	@echo "  format                    - Format all code with oxfmt"
 	@echo ""
 	@echo "Setup & Maintenance:"
 	@echo "  install                   - Install dependencies and set up git hooks"

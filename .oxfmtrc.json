@@ -1,0 +1,22 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 80,
+  "sortPackageJson": false,
+  "ignorePatterns": [
+    "**/dist/",
+    "**/npm-shrinkwrap.json",
+    "**/snapshots/",
+    "**/.venv/",
+    "**/*.toml",
+    "CHANGELOG.md",
+    "lefthook.yml",
+    // Potree sources and copied libraries
+    "frontend/build/",
+    "frontend/libs/",
+    "frontend/resources/",
+    "frontend/src/",
+    "frontend/vueSrc/public/",
+    // Jinja templates, not valid YAML before the scanner fills them in
+    "**/*.template.yaml"
+  ]
+}

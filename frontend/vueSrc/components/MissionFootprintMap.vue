@@ -22,7 +22,8 @@
 
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, watch } from "vue";
-import maplibregl from "maplibre-gl";
+import * as maplibregl from "maplibre-gl";
+import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useDirectoryStore } from "@/stores/directoryStore";
 import {
@@ -80,6 +81,9 @@ const OPACITY = {
 const directoryStore = useDirectoryStore();
 const mapContainer = ref<HTMLDivElement>();
 const isLoading = ref(true);
+
+// The bundler moves the worker file, so MapLibre cannot find it by itself
+maplibregl.setWorkerUrl(maplibreWorkerUrl);
 
 let map: maplibregl.Map | null = null;
 let popup: maplibregl.Popup | null = null;
@@ -390,7 +394,7 @@ watch(
 watch(
   () => props.zoomToMission,
   (key) => {
-    if (key) zoomToMission(key);
+    if (key) fitMapToMission(key);
   },
 );
 
@@ -580,7 +584,7 @@ function emitVisibleMissions() {
   emit("visibleMissionsChange", visible);
 }
 
-function zoomToMission(key: string) {
+function fitMapToMission(key: string) {
   const data = missionData.get(key);
   if (!map || !data) return;
   const bounds = new maplibregl.LngLatBounds();
