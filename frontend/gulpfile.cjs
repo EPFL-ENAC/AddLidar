@@ -5,7 +5,6 @@ const exec = require("child_process").exec;
 const fs = require("fs");
 const fsp = fs.promises;
 const concat = require("gulp-concat");
-const connect = require("gulp-connect");
 const { watch } = gulp;
 
 let paths = {
@@ -65,18 +64,6 @@ let shaders = [
   "src/materials/shaders/blur.fs",
 ];
 
-// For development, it is now possible to use 'gulp webserver'
-// from the command line to start the server (default port is 8080)
-gulp.task(
-  "webserver",
-  gulp.series(async function () {
-    server = connect.server({
-      port: 1234,
-      https: false,
-    });
-  }),
-);
-
 gulp.task("test", async function () {
   console.log("asdfiae8ofh");
 });
@@ -84,13 +71,13 @@ gulp.task("test", async function () {
 gulp.task("workers", async function (done) {
   for (let workerName of Object.keys(workers)) {
     gulp
-      .src(workers[workerName])
+      .src(workers[workerName], { encoding: false })
       .pipe(concat(`${workerName}.js`))
       .pipe(gulp.dest("build/potree/workers"));
   }
 
   gulp
-    .src("./libs/copc/laz-perf.wasm")
+    .src("./libs/copc/laz-perf.wasm", { encoding: false })
     .pipe(gulp.dest("./build/potree/workers"));
 
   done();
@@ -101,7 +88,7 @@ gulp.task("lazylibs", async function (done) {
     const libpath = lazyLibs[libname];
 
     gulp
-      .src([`${libpath}/**/*`])
+      .src([`${libpath}/**/*`], { encoding: false })
       .pipe(gulp.dest(`build/potree/lazylibs/${libname}`));
   }
 
@@ -140,7 +127,9 @@ gulp.task(
     async function (done) {
       gulp.src(paths.html).pipe(gulp.dest("build/potree"));
 
-      gulp.src(paths.resources).pipe(gulp.dest("build/potree/resources"));
+      gulp
+        .src(paths.resources, { encoding: false })
+        .pipe(gulp.dest("build/potree/resources"));
 
       done();
     },
@@ -156,7 +145,7 @@ gulp.task("pack", async function () {
 
 // Vite dev server task (runs Vite in development mode)
 gulp.task("viteDev", (done) => {
-  const viteProcess = exec("vite", (err, stdout, stderr) => {
+  exec("vite", (err, stdout, stderr) => {
     console.log(stdout);
     console.error(stderr);
   });
@@ -165,7 +154,7 @@ gulp.task("viteDev", (done) => {
 
 gulp.task(
   "watch",
-  gulp.parallel("build", "pack", "webserver", async function () {
+  gulp.parallel("build", "pack", async function () {
     let watchlist = [
       "src/**/*.js",
       "src/**/**/*.js",
