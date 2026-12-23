@@ -36,7 +36,7 @@ scanner/
 - **Metacloud File Processing**: Scans for `.metacloud` files and queues Potree conversion jobs
 - **Batch Job Processing**: Creates Kubernetes batch jobs for efficient parallel processing
 - **State Tracking**: Maintains processing state via backend API to avoid duplicate work
-- **Environment-aware Scheduling**: Automatically configures jobs for RCP-HAAS or standard environments
+- **Node Scheduling from the Configuration**: Reads the node selector and the tolerations of the jobs from the environment
 - **Dry Run Mode**: Test changes without actually creating jobs or updating state
 
 ## Usage
@@ -96,6 +96,13 @@ docker run -v /path/to/lidar:/lidar -v /path/to/zips:/zips lidar-scanner
 - `POTREE_CPU_LIMIT` - CPU limit for Potree jobs (default: 4)
 - `POTREE_MEMORY_LIMIT` - Memory limit for Potree jobs (default: 8Gi)
 
+### Node Scheduling
+
+- `JOB_NODE_SELECTOR` - Node selector of the compression and Potree jobs, as a JSON object, for example `{"size":"large"}` (default: not set, no node selector)
+- `JOB_TOLERATIONS` - Tolerations of the jobs, as a JSON list of objects with the keys `key`, `value`, `operator` and `effect` (default: not set, no toleration)
+
+A value that is not valid JSON stops the job creation with an error.
+
 ### Container Images
 
 - `COMPRESSION_IMAGE_REGISTRY` - Registry for compression image
@@ -128,7 +135,7 @@ Jobs are configured with:
 - Anti-affinity rules to distribute across nodes
 - Resource limits and requests
 - Automatic retry and timeout policies
-- Environment-specific node scheduling (RCP-HAAS support)
+- Node scheduling from `JOB_NODE_SELECTOR` and `JOB_TOLERATIONS`
 
 ## Important Notes
 

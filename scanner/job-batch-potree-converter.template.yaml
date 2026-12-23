@@ -43,16 +43,16 @@ spec:
       {% if tolerations %}
       tolerations:
         {% for toleration in tolerations %}
-        - key: {{ toleration.key }}
-          value: {{ toleration.value }}
-          operator: {{ toleration.operator }}
-          effect: {{ toleration.effect }}
+        - key: {{ toleration.key | tojson }}
+          value: {{ toleration.value | tojson }}
+          operator: {{ toleration.operator | tojson }}
+          effect: {{ toleration.effect | tojson }}
         {% endfor %}
       {% endif %}
       {% if node_selector %}
       nodeSelector:
         {% for key, value in node_selector.items() %}
-        {{ key }}: {{ value }}
+        {{ key | tojson }}: {{ value | tojson }}
         {% endfor %}
       {% endif %}
       # The jobs do not call the Kubernetes API

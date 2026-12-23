@@ -3,6 +3,7 @@
 ## WARNING : IF YOU UPDATE THIS FILE UPDATE THE ONE IN BACKEND/LIDAR-API/SRC/UTILS/KUBERNETES_UTILS.PY TOO ##
 
 import base64
+import json
 import os
 import logging
 import subprocess
@@ -61,30 +62,42 @@ def get_current_namespace() -> str:
     return "default"
 
 
-def get_node_scheduling_config() -> Tuple[Optional[List[Dict]], Optional[Dict]]:
-    """Get node scheduling configuration based on current environment."""
-    current_namespace = get_current_namespace()
+def _read_json_env(name: str, expected_type: type) -> Optional[Any]:
+    """Read a JSON value from an environment variable.
 
-    # Check if this is a production environment that should use RCP HAAS nodes
-    if current_namespace == "epfl-eso-addlidar-prod":
-        logger.info(
-            "Detected production environment - configuring jobs for RCP HAAS nodes"
+    Return None when the variable is not set or is empty. Raise ValueError
+    when the value is not valid JSON or does not have the expected type.
+    """
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return None
+    try:
+        value = json.loads(raw)
+    except json.JSONDecodeError as e:
+        raise ValueError(f"{name} is not valid JSON: {e}") from e
+    if not isinstance(value, expected_type):
+        raise ValueError(
+            f"{name} must be a JSON {expected_type.__name__}, "
+            f"got {type(value).__name__}"
         )
-        tolerations = [
-            {
-                "key": "dedicated",
-                "value": "rcpHAAS",
-                "operator": "Equal",
-                "effect": "NoExecute",
-            }
-        ]
-        node_selector = {"rcpnas3": "available"}
-        return tolerations, node_selector
-    else:
-        logger.info(
-            f"Standard environment detected ({current_namespace}) - no special node scheduling required"
-        )
-        return None, None
+    return value
+
+
+def get_node_scheduling_config() -> Tuple[Optional[List[Dict]], Optional[Dict]]:
+    """Get the node scheduling of the jobs from the environment.
+
+    JOB_NODE_SELECTOR is a JSON object, for example {"size": "large"}.
+    JOB_TOLERATIONS is a JSON list of objects with the keys key, value,
+    operator and effect. A variable that is not set gives None, and the
+    jobs then get no node selector or no toleration.
+    """
+    tolerations = _read_json_env("JOB_TOLERATIONS", list)
+    node_selector = _read_json_env("JOB_NODE_SELECTOR", dict)
+    logger.info(
+        f"Job node scheduling: node_selector={node_selector}, "
+        f"tolerations={tolerations}"
+    )
+    return tolerations, node_selector
 
 
 def get_resource_config_from_env() -> Dict[str, str]:

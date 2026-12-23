@@ -54,6 +54,13 @@ The application uses the following environment variables, which are defined in `
 | `JOB_TIMEOUT`         | `300`                                | Job timeout in seconds                                                                                                                                                                                                                                  |
 | `DEFAULT_OUTPUT_ROOT` | `/output`                            | Local filesystem path for output data. **Important**: This path is used when the API runs file cleanup operations. When running locally, the API will attempt to delete files from this path. In Kubernetes, this should match the mounted volume path. |
 
+The export jobs also read two optional variables, outside `settings.py`:
+
+- `JOB_NODE_SELECTOR`: node selector of the jobs, as a JSON object, for example `{"size":"large"}`. If it is not set, the jobs have no node selector.
+- `JOB_TOLERATIONS`: tolerations of the jobs, as a JSON list of objects with the keys `key`, `value`, `operator` and `effect`. If it is not set, the jobs have no toleration.
+
+A value that is not valid JSON stops the job creation with an error.
+
 To override these settings, create a `.env` file in the project root directory by copying `.env.example`:
 
 ```bash
