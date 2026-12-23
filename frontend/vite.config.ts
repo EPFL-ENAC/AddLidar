@@ -11,7 +11,7 @@ export default defineConfig({
   envDir: "../", // Load .env files from frontend/ directory (one level up from vueSrc/)
   resolve: {
     alias: {
-      "@": path.resolve(__dirname, "vueSrc"),
+      "@": path.resolve(import.meta.dirname, "vueSrc"),
     },
   },
   build: {

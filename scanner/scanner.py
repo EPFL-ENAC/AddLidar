@@ -2,7 +2,6 @@
 # /// script
 # dependencies = [
 #   "kubernetes",
-#   "pydantic",
 #   "jinja2",
 #   "pyyaml",
 #   "requests",

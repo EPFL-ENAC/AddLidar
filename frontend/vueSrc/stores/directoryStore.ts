@@ -18,8 +18,10 @@ export interface DirectoryNode {
 
 export interface PotreeMetacloudState {
   mission_key: string;
-  fp: string;
-  output_path: string;
+  /** The downloads of the mission need a password */
+  is_protected: boolean;
+  fp: string | null;
+  output_path: string | null;
   last_checked: number;
   last_processed: number | null;
   processing_time: number | null;

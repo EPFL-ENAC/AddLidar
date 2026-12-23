@@ -1,45 +1,35 @@
-# Stage 1: Build dependencies
-FROM python:3.12-bookworm AS builder
+# Both stages use Wolfi (glibc, few packages, patched daily), as the other
+# ENAC-IT images. The venv points at the Python of the image, so both stages
+# install the same python package. The tag is not pinned: each build takes the
+# current base image.
+FROM cgr.dev/chainguard/wolfi-base:latest AS builder
 
-# Copy uv binary from official UV image
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
+RUN apk add --no-cache python-3.14
+COPY --from=ghcr.io/astral-sh/uv:0.13 /uv /usr/local/bin/uv
 
-# Set environment variables for uv
-ENV UV_LINK_MODE=copy
-ENV UV_COMPILE_BYTECODE=1
-ENV UV_PROJECT_ENVIRONMENT=/app/.venv
+# Never let uv download its own Python
+ENV UV_PYTHON_DOWNLOADS=never UV_PYTHON=/usr/bin/python3.14
+ENV UV_LINK_MODE=copy UV_COMPILE_BYTECODE=1
 
-# Create the app directory
 WORKDIR /app
-
-# Copy project files needed for dependency installation
 COPY lidar-api/pyproject.toml lidar-api/uv.lock ./
+RUN uv sync --frozen --no-dev --no-cache --no-install-project
 
-# Install dependencies using uv sync
-RUN uv sync --frozen --no-cache
+# Final image: no uv, no pip, no build tools
+FROM cgr.dev/chainguard/wolfi-base:latest
 
-# Stage 2: Final image
-FROM python:3.12-slim-bookworm
+# The value changes on each commit, so the upgrade never comes from the cache
+ARG GIT_SHA=local
+RUN echo "$GIT_SHA" > /dev/null && apk upgrade --no-cache && apk add --no-cache python-3.14
 
-# Copy the installed dependencies from the builder stage
-# Copy the uv binary from builder stage to final image
-COPY --from=builder /usr/local/bin/uv /usr/local/bin/uv
-
-# Copy the installed dependencies from the builder stage
-COPY --from=builder /app/.venv /app/.venv
-COPY --from=builder /app/uv.lock /app/uv.lock
-
-# Create the app directory
 WORKDIR /app
-
-# Copy the rest of the application code
+COPY --from=builder /app/.venv /app/.venv
 COPY lidar-api/ ./
 
-# Set the path to include the virtual environment's binaries
-ENV PATH="/app/.venv/bin:$PATH"
+ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1
+ENV PUBLIC_PORT=8000 INTERNAL_PORT=8001
+EXPOSE 8000 8001
 
-ENV PUBLIC_PORT=8000
-ENV INTERNAL_PORT=8001
-
-# Run both servers using the new main.py startup method
-CMD ["uv", "run", "python", "-m", "src.main"]
+# The process runs as root, because the files on the mounted volumes
+# (database, pod logs, output) belong to root.
+CMD ["python", "-m", "src.main"]
