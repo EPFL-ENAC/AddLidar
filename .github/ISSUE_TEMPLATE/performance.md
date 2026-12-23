@@ -1,4 +1,4 @@
----
+***
 
 name: 🐌 Performance Issue
 description: Report slow loading, freezing, or other performance problems
