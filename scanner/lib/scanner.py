@@ -61,8 +61,9 @@ class DirectoryScanner:
                     footprint_dest = os.path.join(footprints_dir, f"{level1}.geojson")
 
                     try:
-                        # Copy the footprint file
-                        shutil.copy2(footprint_source, footprint_dest)
+                        # Copy the content only: on the shared storage, only the
+                        # owner can change the date and the mode of a file
+                        shutil.copyfile(footprint_source, footprint_dest)
                         logger.debug(
                             f"Copied footprint: {footprint_source} -> {footprint_dest}"
                         )
