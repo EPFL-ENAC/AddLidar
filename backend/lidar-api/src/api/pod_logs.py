@@ -19,6 +19,18 @@ router = APIRouter(prefix="/pod-logs", tags=["pod-logs"])
 LOG_STORAGE_PATH = os.getenv("POD_LOG_STORAGE_PATH", "/data/pod-logs")
 
 
+def _find_log(filename: str) -> Path:
+    """Return the log file with this name, or raise 404.
+
+    The name comes from the request, so it is only compared with the files that
+    exist. It never becomes a part of a path.
+    """
+    for log_file in Path(LOG_STORAGE_PATH).glob("*.log"):
+        if log_file.name == filename and log_file.is_file() and not log_file.is_symlink():
+            return log_file
+    raise HTTPException(status_code=404, detail="Log file not found")
+
+
 class LogFileInfo(BaseModel):
     """Information about a captured log file."""
 
@@ -93,19 +105,12 @@ async def get_pod_log(filename: str):
         Log file content as plain text
     """
     try:
-        log_path = Path(LOG_STORAGE_PATH) / filename
-
-        if not log_path.exists() or not log_path.is_file():
-            raise HTTPException(status_code=404, detail="Log file not found")
-
-        # Security check: ensure the file is within LOG_STORAGE_PATH
-        if not str(log_path.resolve()).startswith(str(Path(LOG_STORAGE_PATH).resolve())):
-            raise HTTPException(status_code=403, detail="Access denied")
+        log_path = _find_log(filename)
 
         return FileResponse(
             path=log_path,
             media_type="text/plain",
-            filename=filename,
+            filename=log_path.name,
         )
 
     except HTTPException:
@@ -127,19 +132,12 @@ async def delete_pod_log(filename: str):
         Success message
     """
     try:
-        log_path = Path(LOG_STORAGE_PATH) / filename
-
-        if not log_path.exists() or not log_path.is_file():
-            raise HTTPException(status_code=404, detail="Log file not found")
-
-        # Security check: ensure the file is within LOG_STORAGE_PATH
-        if not str(log_path.resolve()).startswith(str(Path(LOG_STORAGE_PATH).resolve())):
-            raise HTTPException(status_code=403, detail="Access denied")
+        log_path = _find_log(filename)
 
         log_path.unlink()
-        logger.info(f"Deleted pod log file: {filename}")
+        logger.info(f"Deleted pod log file: {log_path.name}")
 
-        return JSONResponse(content={"message": f"Log file {filename} deleted successfully"})
+        return JSONResponse(content={"message": f"Log file {log_path.name} deleted successfully"})
 
     except HTTPException:
         raise

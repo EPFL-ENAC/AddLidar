@@ -1,6 +1,15 @@
 from typing import Optional, List, Tuple
 from pydantic import BaseModel, Field, field_validator
 from pathlib import Path
+import re
+
+# Compound EPSG codes ("EPSG:2056+5728") are used by the UI, hence the optional
+# "+<vertical datum>" part. Everything is anchored: startswith() checks are not
+# enough because CLI args are built from these strings.
+_CRS_RE = re.compile(r"^EPSG:\d{1,10}(\+\d{1,10})?$")
+# Attribute identifiers only (what --remove_attribute accepts). Blocks shell
+# metacharacters from ever reaching the job's command line.
+_ATTRIBUTE_RE = re.compile(r"^[A-Za-z0-9_.\-]{1,64}$")
 
 
 class PointCloudRequest(BaseModel):
@@ -37,6 +46,10 @@ class PointCloudRequest(BaseModel):
             # else: path already starts with /data, keep as is
         else:
             raise ValueError("Path must be absolute")
+        # Defense in depth: never allow traversal out of the data root. This
+        # also fixes the mission-protection bypass via "/data/A/../B/file.laz".
+        if ".." in v.parts:
+            raise ValueError("Path must not contain '..' segments")
         # We don't check if file exist, since it may not exist yet because of docker volumes
         return v
 
@@ -63,11 +76,25 @@ class PointCloudRequest(BaseModel):
             raise ValueError("ROI must have exactly 9 values (x0,y0,z0,dx,dy,dz,rx,ry,rz)")
         return v
 
+    @field_validator("remove_attribute")
+    @classmethod
+    def validate_remove_attribute(cls, v: Optional[List[str]]) -> Optional[List[str]]:
+        if v:
+            for attr in v:
+                if not _ATTRIBUTE_RE.fullmatch(attr):
+                    raise ValueError(
+                        "Attribute names may only contain letters, digits, '_', '-', '.' "
+                        f"(max 64 chars), got: {attr!r}"
+                    )
+        return v
+
     @field_validator("outcrs", "incrs")
     @classmethod
     def validate_crs(cls, v: Optional[str]) -> Optional[str]:
-        if v and not v.startswith("EPSG:"):
-            raise ValueError("CRS must be in EPSG format (e.g., EPSG:4326)")
+        # Anchored match (compound codes like EPSG:2056+5728 are allowed),
+        # not a prefix check: "EPSG:" alone or "EPSG:1$(id)" must be rejected.
+        if v and not _CRS_RE.fullmatch(v):
+            raise ValueError("CRS must be in EPSG format (e.g., EPSG:4326 or EPSG:2056+5728)")
         return v
 
     def _add_flag_arg(self, args: List[str], condition: bool, flag: str) -> None:

@@ -736,6 +736,14 @@ def generate_k8s_addlidarmanager_job(job_name: str, unique_filename: str, cli_ar
     logger.info(f"Using PVC OUTPOUT: {settings_dict['PVC_OUTPUT_NAME']}")
 
     # Define job container with debugging
+    #
+    # SECURITY: CLI arguments are NOT interpolated into this script text.
+    # They travel as positional parameters ($1, $2, ...) via the container
+    # command (see `args` below), so bash can only ever treat them as data —
+    # a '$(...)' in a filename or attribute name cannot execute. Interpolating
+    # arguments back into this f-string (even shlex-quoted: the double-quoted
+    # `script -c` context re-expands) would reintroduce a command-injection
+    # vulnerability.
     debug_script = f"""
 set -e
 echo ""
@@ -773,9 +781,11 @@ fi
 set -e
 
 echo ""
-echo "Running LidarDataManager with args: {' '.join(full_cli_args)}"
+echo "Running LidarDataManager with args: $*"
 # Change to the directory containing the metacloud file before running LidarDataManager
 # This ensures relative paths in the metacloud file work correctly
+# ($1 is the input file path — the first CLI argument)
+INPUT_FILE="${{1:-}}"
 if [[ "$INPUT_FILE" == *.metacloud ]]; then
     METACLOUD_DIR=$(dirname "$INPUT_FILE")
     echo "Changing working directory to: $METACLOUD_DIR"
@@ -783,25 +793,31 @@ if [[ "$INPUT_FILE" == *.metacloud ]]; then
     echo "New working directory: $(pwd)"
 fi
 
+# Re-quote the positional parameters for the single-string `script -c` child
+# shell (bash %q output is safe to re-parse as shell words).
+printf -v CLI_ARGS_Q "%q " "$@"
+
 # Try different methods for unbuffered output in order of preference
 if command -v stdbuf &> /dev/null; then
     echo "Using stdbuf for unbuffered output"
-    stdbuf -o0 -e0 /lidarDataManager {' '.join(full_cli_args)}
+    stdbuf -o0 -e0 /lidarDataManager "$@"
 elif command -v script &> /dev/null; then
     echo "Using script command for unbuffered output"
     # Use script with -q (quiet) -e (return exit code) -f (flush output) -c (command)
-    script -q -e -f -c "/lidarDataManager {' '.join(full_cli_args)}" /dev/null
+    script -q -e -f -c "/lidarDataManager $CLI_ARGS_Q" /dev/null
 else
     echo "No unbuffering tool available, running directly (output may be buffered)"
-    /lidarDataManager {' '.join(full_cli_args)}
+    /lidarDataManager "$@"
 fi
 """
 
     container = client.V1Container(
         name="lidar-container",
         image=container_image,
+        # Arguments after the script text become the script's positional
+        # parameters ($1, $2, ...) — data, never re-parsed as code.
         command=["/bin/bash", "-c"],
-        args=[debug_script],
+        args=[debug_script, "lidar-job", *full_cli_args],
         volume_mounts=volume_mounts,
         env=[
             # Force unbuffered output for real-time log streaming
@@ -814,6 +830,12 @@ fi
         # Enable TTY to help with unbuffered output
         tty=False,  # Keep False to avoid binary/control character issues in logs
         stdin=False,
+        # No privilege escalation, no extra capabilities: the tool only needs
+        # to read the input PVC and write the output PVC.
+        security_context=client.V1SecurityContext(
+            allow_privilege_escalation=False,
+            capabilities=client.V1Capabilities(drop=["ALL"]),
+        ),
         resources=client.V1ResourceRequirements(
             requests={
                 "cpu": os.getenv("LIDAR_JOB_CPU_REQUEST", "500m"),
@@ -884,6 +906,19 @@ fi
                     containers=[container],
                     volumes=volumes,
                     restart_policy="Never",
+                    # SECURITY: job pods never call the Kubernetes API, so they
+                    # must not carry a service-account token — a compromised
+                    # pod then yields no cluster credential.
+                    automount_service_account_token=False,
+                    # SECURITY: run as non-root (the tool only needs PVC access;
+                    # fsGroup gives uid 1000 read/write on the volume mounts).
+                    security_context=client.V1PodSecurityContext(
+                        run_as_non_root=True,
+                        run_as_user=1000,
+                        run_as_group=1000,
+                        fs_group=1000,
+                        seccomp_profile=client.V1SeccompProfile(type="RuntimeDefault"),
+                    ),
                     tolerations=tolerations if tolerations else None,
                     node_selector=node_selector if node_selector else None,
                 ),

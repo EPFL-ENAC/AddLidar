@@ -3,7 +3,7 @@
 import sqlite3
 import bcrypt
 import logging
-from typing import Optional
+from typing import Dict, List, Optional
 from fastapi import HTTPException, Header
 
 from src.config.settings import settings
@@ -26,7 +26,12 @@ def get_db_connection():
 
 
 def is_mission_protected(mission_key: str) -> bool:
-    """Check if a mission is password protected"""
+    """Check if a mission is password protected.
+
+    Fail-closed: if the protection store cannot be reached we must assume the
+    mission IS protected — returning False on error would silently drop the
+    password check for every mission during a database outage.
+    """
     try:
         conn = get_db_connection()
         cursor = conn.cursor()
@@ -38,8 +43,10 @@ def is_mission_protected(mission_key: str) -> bool:
         conn.close()
         return result is not None
     except Exception as e:
-        logger.error(f"Error checking mission protection for {mission_key}: {e}")
-        return False
+        logger.error(
+            f"Error checking mission protection for {mission_key} — failing closed: {e}"
+        )
+        return True
 
 
 def validate_mission_password(mission_key: str, password: str) -> bool:
@@ -62,6 +69,55 @@ def validate_mission_password(mission_key: str, password: str) -> bool:
     except Exception as e:
         logger.error(f"Error validating password for mission {mission_key}: {e}")
         return False
+
+
+def filter_protected_missions(rows: List, password: Optional[str] = None) -> List[Dict]:
+    """Filter out protected missions unless a valid password is provided.
+
+    Shared by the public listing endpoints: rows for password-protected
+    missions must never leak their metadata (paths, dates, error details)
+    to callers that have not authenticated for that mission.
+    """
+    data = []
+    for row in rows:
+        row_dict = dict(row)
+        mission_key = row_dict.get("mission_key")
+
+        if mission_key and is_mission_protected(mission_key):
+            if password and validate_mission_password(mission_key, password):
+                data.append(row_dict)
+        else:
+            data.append(row_dict)
+    return data
+
+
+# What the public mission list shows of a protected mission
+_PUBLIC_FIELDS = {
+    "mission_key",
+    "name",
+    "date",
+    "extra_attributes",
+    "processing_status",
+    "last_checked",
+    "last_processed",
+    "last_checked_time",
+    "last_processed_time",
+}
+
+
+def redact_protected_missions(rows: List[Dict]) -> List[Dict]:
+    """Keep each mission in the list, but empty the internal fields of protected ones.
+
+    Everybody can see a protected mission, and only its downloads need the
+    password. Each row gets `is_protected`, so that the page can show a lock.
+    """
+    data = []
+    for row in rows:
+        is_protected = is_mission_protected(row["mission_key"])
+        if is_protected:
+            row = {field: value if field in _PUBLIC_FIELDS else None for field, value in row.items()}
+        data.append({**row, "is_protected": is_protected})
+    return data
 
 
 def check_mission_access(mission_key: str, password: Optional[str] = None) -> None:
@@ -96,7 +152,9 @@ def extract_mission_from_path(file_path: str) -> Optional[str]:
     Assumes path format: /data/MISSION_KEY/... or /LiDAR/MISSION_KEY/...
     """
     try:
-        parts = file_path.strip("/").split("/")
+        # Skip traversal/normalization segments so ".." can never be taken
+        # as a mission key (which would bypass the protection check).
+        parts = [p for p in file_path.strip("/").split("/") if p not in ("..", ".", "")]
         if len(parts) >= 2:
             # If path starts with 'data' or 'LiDAR', the mission is the next part
             if parts[0] in ["data", "LiDAR"]:
