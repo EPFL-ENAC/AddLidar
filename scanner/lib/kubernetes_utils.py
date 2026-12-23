@@ -2,6 +2,7 @@
 
 ## WARNING : IF YOU UPDATE THIS FILE UPDATE THE ONE IN BACKEND/LIDAR-API/SRC/UTILS/KUBERNETES_UTILS.PY TOO ##
 
+import base64
 import os
 import logging
 import subprocess
@@ -102,6 +103,18 @@ def get_resource_config_from_env() -> Dict[str, str]:
     }
 
 
+def render_job(template_content: str, context: Dict[str, Any]) -> str:
+    """Fill the job template.
+
+    SECURITY: the names of missions and folders come from the storage, and the
+    template puts them in a bash script. Use the `b64` filter for each of them, so
+    that bash never reads a name as a command.
+    """
+    env = jinja2.Environment()
+    env.filters["b64"] = lambda text: base64.b64encode(os.fsencode(text)).decode()
+    return env.from_string(template_content).render(**context)
+
+
 def create_kubernetes_job(
     template_path: str, context: Dict[str, Any], export_only: bool = False
 ) -> Optional[int]:
@@ -114,8 +127,7 @@ def create_kubernetes_job(
         with open(template_path, "r") as f:
             template_content = f.read()
 
-        template = jinja2.Template(template_content)
-        job_yaml = template.render(**context)
+        job_yaml = render_job(template_content, context)
 
         if export_only:
             print(job_yaml)

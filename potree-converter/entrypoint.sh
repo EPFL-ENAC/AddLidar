@@ -38,7 +38,7 @@ echo "DEBUG: EXTRA_ARGS=$EXTRA_ARGS"
 mkdir -p "$OUTPUT_DIR"
 
 echo "DEBUG: Contents of ${INPUT_DIR}:"
-ls -la ${INPUT_DIR} || echo "ERROR: ${INPUT_DIR} directory not found"
+ls -la "$INPUT_DIR" || echo "ERROR: ${INPUT_DIR} directory not found"
 
 
 
