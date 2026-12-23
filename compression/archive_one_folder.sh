@@ -70,7 +70,7 @@ start_time=$(date +%s)
 log "Creating tar and compressing with pigz..."
 
 # Use direct tar-to-pigz approach with fixed thread count
-tar -C "$(dirname "$SOURCE_FOLDER")" -cf - "$FOLDER_NAME" | \
+tar -C "$(dirname "$SOURCE_FOLDER")" -cf - -- "$FOLDER_NAME" | \
 pigz -p $COMPRESS_THREADS > "$OUTPUT_FILE"
 compression_status=$?
 

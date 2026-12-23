@@ -77,10 +77,10 @@ spec:
             - "bash"
             - "-c"
             - |
-              # Array of folders to process as [folderName, folderFingerprint] pairs
+              # Folders to process: the name in base64, then the fingerprint
               folders=(
               {% for folder in folders %}
-                "{{ folder[0] }}|{{ folder[1] }}"
+                "{{ folder[0] | b64 }}|{{ folder[1] }}"
               {% endfor %}
               )
 
@@ -88,11 +88,11 @@ spec:
               current_folder_pair=${folders[$JOB_COMPLETION_INDEX]}
 
               # Extract the folder name and fingerprint from the pair
-              folder_name=$(echo "$current_folder_pair" | cut -d'|' -f1)
+              folder_name=$(echo "$current_folder_pair" | cut -d'|' -f1 | base64 -d)
               folder_fingerprint=$(echo "$current_folder_pair" | cut -d'|' -f2)
 
               # Check if folder exists and is not empty
-              if [ -n "${folder_name}" ] && [ -d "/lidar/${folder_name}" ] && [ "$(ls -A /lidar/${folder_name} 2>/dev/null)" ]; then
+              if [ -n "${folder_name}" ] && [ -d "/lidar/${folder_name}" ] && [ "$(ls -A "/lidar/${folder_name}" 2>/dev/null)" ]; then
                 echo "Found valid folder: /lidar/${folder_name} (Fingerprint: ${folder_fingerprint})"
                 # Write the input and output paths to a file for the main container
                 echo "${folder_name}" > /data/input_path.txt
@@ -137,9 +137,24 @@ spec:
               # Set backend URL for API calls
               BACKEND_URL="{{ backend_url | default('http://backend-internal') }}"
 
+              {% raw %}
+              # Encode a name for a URL
+              urlencode() {
+                local LC_ALL=C text="$1" i char code
+                for ((i = 0; i < ${#text}; i++)); do
+                  char="${text:i:1}"
+                  case "$char" in
+                    [a-zA-Z0-9.~_/-]) printf '%s' "$char" ;;
+                    *) printf -v code '%d' "'$char"; printf '%%%02X' "$((code & 255))" ;;
+                  esac
+                done
+              }
+              {% endraw %}
+
               # Check if the folder is valid before proceeding
               if [ -e "/data/folder_valid.txt" ] && [ "$(cat /data/folder_valid.txt)" == "true" ]; then
                 INPUT_PATH=$(cat /data/input_path.txt)
+                FOLDER_URL="${BACKEND_URL}/sqlite/folder_state/$(urlencode "$INPUT_PATH")"
                 OUTPUT_PATH=$(cat /data/output_path.txt)
                 FINGERPRINT=$(cat /data/folder_fingerprint.txt)
                 START_TIME=$(date +%s)
@@ -163,7 +178,7 @@ spec:
                   END_TIME=$(date +%s)
                   PROCESSING_TIME=$((END_TIME - START_TIME))
                   
-                  curl -X PUT "${BACKEND_URL}/sqlite/folder_state/${INPUT_PATH}" \
+                  curl -X PUT "$FOLDER_URL" \
                     -H "Content-Type: application/json" \
                     -d "{\"fingerprint\":\"${FINGERPRINT}\",\"processing_status\":\"success\",\"processing_time\":${PROCESSING_TIME}}" \
                     --max-time 30 --retry 3 && \
@@ -195,7 +210,7 @@ spec:
                   END_TIME=$(date +%s)
                   PROCESSING_TIME=$((END_TIME - START_TIME))
                   
-                  curl -X PUT "${BACKEND_URL}/sqlite/folder_state/${INPUT_PATH}" \
+                  curl -X PUT "$FOLDER_URL" \
                     -H "Content-Type: application/json" \
                     -d "{\"fingerprint\":\"${FINGERPRINT}\",\"processing_status\":\"failed\",\"processing_time\":${PROCESSING_TIME},\"error_message\":\"Archive creation failed\",\"detailed_error_message\":\"${DETAILED_ERROR_MSG}\"}" \
                     --max-time 30 --retry 3 && \
@@ -209,24 +224,25 @@ spec:
 
                 # Show the current state of the database record after update
                 echo "Database record state after update:"
-                curl -s "${BACKEND_URL}/sqlite/folder_state/${INPUT_PATH}" \
+                curl -s "$FOLDER_URL" \
                   --max-time 10 | jq -r '.folder_key, .processing_status, .error_message' 2>/dev/null || \
                 echo "Failed to query database record"
               else
                 # Handle invalid or empty folder case
                 if [ -e "/data/input_path.txt" ]; then
                   INPUT_PATH=$(cat /data/input_path.txt)
+                  FOLDER_URL="${BACKEND_URL}/sqlite/folder_state/$(urlencode "$INPUT_PATH")"
                   FINGERPRINT=$(cat /data/folder_fingerprint.txt 2>/dev/null || echo "")
                   
                   echo "Skipping archive process - invalid or empty folder: ${INPUT_PATH}"
                   
                   # Create detailed error message for invalid/empty folder
-                  DETAILED_ERROR_MSG="Folder validation failed:\\nFolder path: /lidar/${INPUT_PATH}\\nFolder exists: $([ -d \"/lidar/${INPUT_PATH}\" ] && echo 'true' || echo 'false')\\nFolder empty: $([ -d \"/lidar/${INPUT_PATH}\" ] && [ -z \"$(ls -A \"/lidar/${INPUT_PATH}\" 2>/dev/null)\" ] && echo 'true' || echo 'false')\\nTimestamp: $(date -u)"
+                  DETAILED_ERROR_MSG="Folder validation failed:\\nFolder exists: $([ -d "/lidar/${INPUT_PATH}" ] && echo 'true' || echo 'false')\\nTimestamp: $(date -u)"
                   
                   # Update database with failed status for invalid/empty folder via API
                   echo "Updating database for ${INPUT_PATH} with failed status (invalid/empty folder)"
                   
-                  curl -X PUT "${BACKEND_URL}/sqlite/folder_state/${INPUT_PATH}" \
+                  curl -X PUT "$FOLDER_URL" \
                     -H "Content-Type: application/json" \
                     -d "{\"fingerprint\":\"${FINGERPRINT}\",\"processing_status\":\"empty\",\"processing_time\":0,\"error_message\":\"Folder is invalid or empty\",\"detailed_error_message\":\"${DETAILED_ERROR_MSG}\"}" \
                     --max-time 30 --retry 3 && \
