@@ -1,0 +1,16 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["eslint", "typescript", "unicorn", "oxc", "vue"],
+  "categories": {
+    "correctness": "error"
+  },
+  // Potree sources and copied libraries
+  "ignorePatterns": [
+    "build/**",
+    "libs/**",
+    "resources/**",
+    "src/**",
+    "vueSrc/dist/**",
+    "vueSrc/public/**"
+  ]
+}

@@ -13,8 +13,8 @@
     "build-potree-dev": "mkdir vueSrc/public/build/ && mkdir vueSrc/public/libs && cp -r libs/* vueSrc/public/libs/ && gulp --gulpfile gulpfile.cjs build pack && cp -r build/* vueSrc/public/build/",
     "build-potree": "gulp --gulpfile gulpfile.cjs build pack",
     "build": "vite build",
-    "lint": "eslint .",
-    "lint:fix": "eslint . --fix",
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix",
     "type-check": "vue-tsc --noEmit"
   },
   "dependencies": {
@@ -32,13 +32,8 @@
   "license": "BSD-2-CLAUSE",
   "devDependencies": {
     "@quasar/vite-plugin": "^2.0.2",
-    "@typescript-eslint/eslint-plugin": "^8.76.0",
-    "@typescript-eslint/parser": "^8.76.0",
     "@vitejs/plugin-vue": "^6.1.2",
-    "@vue/eslint-config-typescript": "^14.9.0",
-    "eslint": "^10.17.0",
-    "eslint-config-prettier": "^10.2.0",
-    "eslint-plugin-vue": "^10.13.0",
+    "oxlint": "^1.98.0",
     "sass-embedded": "^1.109.0",
     "typescript": "~6.0.3",
     "vite": "^8.4.4",

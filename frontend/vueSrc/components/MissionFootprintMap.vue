@@ -394,7 +394,7 @@ watch(
 watch(
   () => props.zoomToMission,
   (key) => {
-    if (key) zoomToMission(key);
+    if (key) fitMapToMission(key);
   },
 );
 
@@ -544,7 +544,8 @@ async function rebuildClusterIndex() {
   if (!map) return;
   clusterByMission.clear();
   const source = map.getSource("mission-centroids") as
-    maplibregl.GeoJSONSource | undefined;
+    | maplibregl.GeoJSONSource
+    | undefined;
   if (!source) return;
   const clusterFeatures = map.queryRenderedFeatures(undefined, {
     layers: ["mission-clusters"],
@@ -583,7 +584,7 @@ function emitVisibleMissions() {
   emit("visibleMissionsChange", visible);
 }
 
-function zoomToMission(key: string) {
+function fitMapToMission(key: string) {
   const data = missionData.get(key);
   if (!map || !data) return;
   const bounds = new maplibregl.LngLatBounds();

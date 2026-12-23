@@ -11,7 +11,7 @@
       @mouseleave="isMouseOverTable = false"
     >
       <q-table
-        :rows="visibleMissions"
+        :rows="sortedMissions"
         :grid="$q.screen.xs"
         :dense="isTableDense"
         :columns="columns"
@@ -400,8 +400,6 @@ const showSeparator = computed(() => {
   ).length;
   return notVisibleCount > 0;
 });
-
-const visibleMissions = computed(() => sortedMissions.value);
 
 const selectedRows = computed(() => {
   if (!props.selectedMission) return [];

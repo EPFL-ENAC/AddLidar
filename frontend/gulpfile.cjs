@@ -145,7 +145,7 @@ gulp.task("pack", async function () {
 
 // Vite dev server task (runs Vite in development mode)
 gulp.task("viteDev", (done) => {
-  const viteProcess = exec("vite", (err, stdout, stderr) => {
+  exec("vite", (err, stdout, stderr) => {
     console.log(stdout);
     console.error(stderr);
   });
