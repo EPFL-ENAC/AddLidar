@@ -9,7 +9,7 @@
       </q-card-section>
 
       <q-card-section>
-        <div v-html="message" class="error-content"></div>
+        <div>{{ message }}</div>
       </q-card-section>
 
       <q-card-actions align="right">
@@ -36,10 +36,3 @@ watch(
   { immediate: true },
 );
 </script>
-
-<style scoped>
-.error-content :deep(a) {
-  color: #c10015;
-  text-decoration: underline;
-}
-</style>
