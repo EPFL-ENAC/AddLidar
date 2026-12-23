@@ -96,6 +96,7 @@ _PUBLIC_FIELDS = {
     "mission_key",
     "name",
     "date",
+    "extra_attributes",
     "processing_status",
     "last_checked",
     "last_processed",
@@ -105,11 +106,10 @@ _PUBLIC_FIELDS = {
 
 
 def redact_protected_missions(rows: List[Dict]) -> List[Dict]:
-    """Keep each mission in the list, but empty the details of protected ones.
+    """Keep each mission in the list, but empty the internal fields of protected ones.
 
-    Each row gets `is_protected`, so that the page can show a lock. The list
-    takes no password: it would be compared with the hash of each protected
-    mission. The route of a single mission returns the details.
+    Everybody can see a protected mission, and only its downloads need the
+    password. Each row gets `is_protected`, so that the page can show a lock.
     """
     data = []
     for row in rows:

@@ -62,7 +62,7 @@ async def get_potree_metacloud_state_public(
     limit: int = Query(100, ge=1, le=1000),
     offset: int = Query(0, ge=0),
 ):
-    """Get potree metacloud state (Public API - protected missions are listed without their details)"""
+    """Get potree metacloud state (Public API - protected missions are listed without paths and errors)"""
     result = await get_potree_metacloud_state_internal(limit, offset)
     result.data = redact_protected_missions(result.data)
     return result

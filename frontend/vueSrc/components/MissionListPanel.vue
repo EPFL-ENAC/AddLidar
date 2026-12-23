@@ -52,7 +52,7 @@
                       color="grey-6"
                       class="q-mr-xs"
                     >
-                      <q-tooltip>This mission needs a password</q-tooltip>
+                      <q-tooltip>Downloads need a password</q-tooltip>
                     </q-icon>
                     {{ props.row.name || props.row.mission_key }}
                   </div>
@@ -149,7 +149,7 @@
                       color="grey-6"
                       class="q-mr-xs"
                     >
-                      <q-tooltip>This mission needs a password</q-tooltip>
+                      <q-tooltip>Downloads need a password</q-tooltip>
                     </q-icon>
                     {{ props.row.name || props.row.mission_key }}
                   </div>

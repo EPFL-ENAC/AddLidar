@@ -10,7 +10,7 @@ from src.api import mission_protection_utils
 from src.api.sqlite import potree_metacloud_state as states
 
 SCHEMA = Path(__file__).parents[2] / "persist_state.sql"
-DETAILS = ("fp", "output_path", "error_message", "detailed_error_message", "metacloud_filename", "extra_attributes")
+DETAILS = ("fp", "output_path", "error_message", "detailed_error_message", "metacloud_filename")
 
 
 @pytest.fixture
@@ -42,13 +42,14 @@ def client(tmp_path, monkeypatch):
     return TestClient(app)
 
 
-def test_list_shows_protected_missions_without_details(client):
+def test_list_shows_protected_missions_without_internal_fields(client):
     body = client.get("/potree_metacloud_state").json()
     rows = {row["mission_key"]: row for row in body["data"]}
 
     assert body["count"] == 2
     assert rows["locked"]["is_protected"] is True
     assert rows["locked"]["name"] == "Mission locked"
+    assert rows["locked"]["extra_attributes"] == "{}"
     assert rows["locked"]["processing_status"] == "success"
     assert all(rows["locked"][field] is None for field in DETAILS)
     assert rows["open"]["is_protected"] is False

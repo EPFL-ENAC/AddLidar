@@ -18,7 +18,7 @@ export interface DirectoryNode {
 
 export interface PotreeMetacloudState {
   mission_key: string;
-  /** The list leaves out the details of a protected mission */
+  /** The downloads of the mission need a password */
   is_protected: boolean;
   fp: string | null;
   output_path: string | null;
@@ -42,10 +42,6 @@ export const useDirectoryStore = defineStore("directory", () => {
   const error = ref<string | null>(null);
   const pointcloudMetadata = ref<PointcloudMetadata | null>(null);
   const allMissions = ref<PotreeMetacloudState[]>([]);
-  // Details of the protected missions that the user unlocked
-  const protectedDetails = ref<Record<string, Partial<PotreeMetacloudState>>>(
-    {},
-  );
   const missionPasswords = ref<Record<string, string>>({});
   const isMissionProtected = ref(false);
 
@@ -78,9 +74,7 @@ export const useDirectoryStore = defineStore("directory", () => {
 
   const missionData = computed<PotreeMetacloudState | null>(() => {
     if (activeMission.value) {
-      const mission = getMissionByKey(activeMission.value);
-      if (!mission) return null;
-      return { ...mission, ...protectedDetails.value[activeMission.value] };
+      return getMissionByKey(activeMission.value) || null;
     }
     return null;
   });
@@ -228,20 +222,6 @@ export const useDirectoryStore = defineStore("directory", () => {
     }
   }
 
-  // The list of missions leaves these details out
-  async function fetchProtectedDetails(
-    missionName: string,
-    headers: HeadersInit,
-  ) {
-    const response = await fetch(
-      `${apiBasePath.value}/sqlite/potree_metacloud_state/${missionName}`,
-      { headers },
-    );
-    if (response.ok) {
-      protectedDetails.value[missionName] = await response.json();
-    }
-  }
-
   // Fetch data for a specific mission
   async function fetchMissionData(missionName: string) {
     try {
@@ -249,7 +229,6 @@ export const useDirectoryStore = defineStore("directory", () => {
       const password = missionPasswords.value[missionName];
       if (password) {
         headers["X-Mission-Password"] = password;
-        await fetchProtectedDetails(missionName, headers);
       }
 
       const response = await fetch(
