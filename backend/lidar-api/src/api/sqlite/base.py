@@ -103,13 +103,15 @@ async def query_table(
         "SELECT name FROM sqlite_master WHERE type='table' AND name=?;",
         (table_name,),
     )
-    if not cursor.fetchone():
+    table = cursor.fetchone()
+    if not table:
         conn.close()
         raise HTTPException(status_code=404, detail=f"Table '{table_name}' not found")
 
-    # The name is the one of an existing table (see the check above)
-    count_query = f'SELECT COUNT(*) as count FROM "{table_name}"'
-    cursor.execute(f'SELECT * FROM "{table_name}" LIMIT ? OFFSET ?', (limit, offset))
+    # The name comes from the database, not from the caller
+    name = table["name"]
+    count_query = f'SELECT COUNT(*) as count FROM "{name}"'
+    cursor.execute(f'SELECT * FROM "{name}" LIMIT ? OFFSET ?', (limit, offset))
     rows = cursor.fetchall()
 
     # Get total count
